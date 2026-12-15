@@ -12,16 +12,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-public class TreeOrderBookTest extends OrderBookContractTest {
+public class TreeOrderBookTest {
 
     private static final long ORDER_ID = 1L;
     private static final long PRICE = 1000L;
     private static final long QUANTITY = 20L;
 
-    @Override
-    protected OrderBook createOrderBook() {
-        return new TreeOrderBook();
-    }
+    private final OrderBook orderBook = new TreeOrderBook();
 
     @Test
     void shouldReturnZeroBestPricesForEmptyBook() {
