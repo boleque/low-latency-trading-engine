@@ -1,0 +1,62 @@
+package com.hft.tradingengine.marketdata;
+
+import java.util.HashMap;
+
+import io.aeron.Subscription;
+import org.agrona.ErrorHandler;
+import org.agrona.concurrent.AgentRunner;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+import com.hft.marketdataprotocol.MarketDataAdapter;
+import com.hft.tradingengine.orderbook.TreeOrderBook;
+import com.hft.tradingengine.orderbookmanager.DefaultOrderBookManager;
+import com.hft.tradingengine.orderbookmanager.OrderBookManager;
+import com.hft.transport.aeron.AeronMessageReceiver;
+
+@Configuration(proxyBeanMethods = false)
+@EnableConfigurationProperties(MarketDataProperties.class)
+public class MarketDataConfiguration {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(MarketDataConfiguration.class);
+
+    @Bean
+    public AeronResources aeronResources(MarketDataProperties properties) {
+        return AeronResources.connect(properties);
+    }
+
+    @Bean
+    public OrderBookManager orderBookManager() {
+        return new DefaultOrderBookManager(TreeOrderBook::new, new HashMap<>());
+    }
+
+    @Bean
+    public ErrorHandler marketDataErrorHandler() {
+        return throwable -> LOGGER.error("Market data processing failed", throwable);
+    }
+
+    @Bean
+    public MarketDataAgent marketDataAgent(
+            AeronResources aeronResources,
+            OrderBookManager orderBookManager,
+            ErrorHandler marketDataErrorHandler,
+            MarketDataProperties properties) {
+        MarketDataAdapter adapter = new MarketDataAdapter(
+                new OrderBookUpdater(orderBookManager, marketDataErrorHandler));
+        Subscription subscription = aeronResources.aeron()
+                .addSubscription(properties.channel(), properties.streamId());
+        return new MarketDataAgent(new AeronMessageReceiver(subscription, adapter), properties.fragmentLimit());
+    }
+
+    @Bean
+    public MarketDataRunner marketDataRunner(
+            MarketDataAgent marketDataAgent,
+            ErrorHandler marketDataErrorHandler,
+            MarketDataProperties properties) {
+        return new MarketDataRunner(new AgentRunner(
+                properties.idleStrategy().create(), marketDataErrorHandler, null, marketDataAgent));
+    }
+}

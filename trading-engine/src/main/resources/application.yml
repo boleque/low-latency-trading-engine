@@ -1,0 +1,7 @@
+trading-engine:
+  market-data:
+    channel: aeron:udp?endpoint=localhost:40123
+    stream-id: 1001
+    fragment-limit: 10
+    idle-strategy: backoff
+    embedded-media-driver: true

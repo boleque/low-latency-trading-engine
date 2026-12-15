@@ -1,0 +1,20 @@
+package com.hft.tradingengine.marketdata;
+
+import java.util.Objects;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+@ConfigurationProperties("trading-engine.market-data")
+public record MarketDataProperties(
+        String channel,
+        int streamId,
+        int fragmentLimit,
+        IdleStrategyType idleStrategy,
+        boolean embeddedMediaDriver,
+        String aeronDirectoryName) {
+
+    public MarketDataProperties {
+        Objects.requireNonNull(channel, "channel");
+        Objects.requireNonNull(idleStrategy, "idleStrategy");
+    }
+}
