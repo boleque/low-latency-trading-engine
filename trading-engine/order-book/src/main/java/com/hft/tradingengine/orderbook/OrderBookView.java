@@ -3,16 +3,16 @@ package com.hft.tradingengine.orderbook;
 import java.util.NoSuchElementException;
 import java.util.function.Consumer;
 
-import com.hft.tradingengine.orderbook.model.Order;
-import com.hft.tradingengine.orderbook.model.PriceLevel;
+import com.hft.tradingengine.orderbook.model.OrderView;
+import com.hft.tradingengine.orderbook.model.PriceLevelView;
 import com.hft.tradingengine.orderbook.model.Side;
 
 public interface OrderBookView {
     long NULL_PRICE = Long.MIN_VALUE;
 
-    Order getOrder(long orderId) throws NoSuchElementException;
+    OrderView getOrder(long orderId) throws NoSuchElementException;
 
-    PriceLevel getPriceLevel(long price, Side side) throws NoSuchElementException;
+    PriceLevelView getPriceLevel(long price, Side side) throws NoSuchElementException;
     
     long getBestBid();
 
@@ -20,5 +20,5 @@ public interface OrderBookView {
 
     long getTotalOrderCount();
 
-    void forEachPriceLevel(Side side, Consumer<PriceLevel> consumer);
+    void forEachPriceLevel(Side side, Consumer<PriceLevelView> consumer);
 }

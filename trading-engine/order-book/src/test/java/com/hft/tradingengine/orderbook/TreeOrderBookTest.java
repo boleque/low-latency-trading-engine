@@ -6,8 +6,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
-import com.hft.tradingengine.orderbook.model.Order;
-import com.hft.tradingengine.orderbook.model.PriceLevel;
+import com.hft.tradingengine.orderbook.model.OrderView;
+import com.hft.tradingengine.orderbook.model.PriceLevelView;
 import com.hft.tradingengine.orderbook.model.Side;
 
 import static com.hft.tradingengine.orderbook.OrderBookView.NULL_PRICE;
@@ -39,7 +39,7 @@ public class TreeOrderBookTest extends OrderBookContractTest {
     @EnumSource(Side.class)
     void shouldSuccessfullyAddOrder(Side side) {
         orderBook.addOrder(ORDER_ID, PRICE, QUANTITY, side);
-        Order addedOrder = orderBook.getOrder(ORDER_ID);
+        OrderView addedOrder = orderBook.getOrder(ORDER_ID);
 
         assertAll(
                 () -> assertEquals(ORDER_ID, addedOrder.getOrderId()),
@@ -61,8 +61,8 @@ public class TreeOrderBookTest extends OrderBookContractTest {
         orderBook.addOrder(ORDER_ID, price, quantity, Side.BID);
 
         orderBook.modifyOrder(ORDER_ID, newQuantity);
-        Order order = orderBook.getOrder(ORDER_ID);
-        PriceLevel modifiedPriceLevel = orderBook.getPriceLevel(price, Side.BID);
+        OrderView order = orderBook.getOrder(ORDER_ID);
+        PriceLevelView modifiedPriceLevel = orderBook.getPriceLevel(price, Side.BID);
 
         assertAll(
                 () -> assertEquals(newQuantity, order.getQuantity()),
@@ -122,26 +122,17 @@ public class TreeOrderBookTest extends OrderBookContractTest {
 
     @ParameterizedTest
     @EnumSource(Side.class)
-    void shouldReturnSnapshotsWithoutExposingInternalState(Side side) {
+    void shouldReflectCurrentBookStateThroughViews(Side side) {
         orderBook.addOrder(ORDER_ID, PRICE, QUANTITY, side);
-        Order orderSnapshot = orderBook.getOrder(ORDER_ID);
-        PriceLevel priceLevelSnapshot = orderBook.getPriceLevel(PRICE, side);
-
-        orderSnapshot.setQuantity(999L);
-        priceLevelSnapshot.setQuantity(888L);
-
-        assertAll(
-                () -> assertEquals(QUANTITY, orderBook.getOrder(ORDER_ID).getQuantity()),
-                () -> assertEquals(QUANTITY, orderBook.getPriceLevel(PRICE, side).getQuantity())
-        );
+        OrderView order = orderBook.getOrder(ORDER_ID);
+        PriceLevelView priceLevel = orderBook.getPriceLevel(PRICE, side);
 
         orderBook.modifyOrder(ORDER_ID, 10L);
 
         assertAll(
-                () -> assertEquals(999L, orderSnapshot.getQuantity()),
-                () -> assertEquals(888L, priceLevelSnapshot.getQuantity()),
-                () -> assertEquals(10L, orderBook.getOrder(ORDER_ID).getQuantity()),
-                () -> assertEquals(10L, orderBook.getPriceLevel(PRICE, side).getQuantity())
+                () -> assertEquals(10L, order.getQuantity()),
+                () -> assertEquals(10L, priceLevel.getQuantity()),
+                () -> assertEquals(1, priceLevel.getOrderCount())
         );
     }
 
