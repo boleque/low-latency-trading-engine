@@ -85,7 +85,7 @@ public class OrderBookUpdaterTest {
     void shouldForwardSnapshotEnd() {
         updater.onSnapshotEnd(INSTRUMENT_ID, SEQUENCE_NUMBER);
 
-        assertEquals(List.of(List.of("endSnapshotSync", INSTRUMENT_ID)), manager.calls);
+        assertEquals(List.of(List.of("endSnapshotSync", INSTRUMENT_ID, SEQUENCE_NUMBER)), manager.calls);
         assertTrue(errors.isEmpty());
     }
 
@@ -157,8 +157,8 @@ public class OrderBookUpdaterTest {
         }
 
         @Override
-        public void endSnapshotSync(long instrumentId) {
-            record(List.of("endSnapshotSync", instrumentId));
+        public void endSnapshotSync(long instrumentId, long sequenceNumber) {
+            record(List.of("endSnapshotSync", instrumentId, sequenceNumber));
         }
 
         @Override

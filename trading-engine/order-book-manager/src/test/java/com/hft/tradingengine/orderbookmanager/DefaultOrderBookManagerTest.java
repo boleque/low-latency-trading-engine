@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.hft.tradingengine.orderbook.OrderBook;
 import com.hft.tradingengine.orderbook.TreeOrderBook;
@@ -94,7 +95,7 @@ public class DefaultOrderBookManagerTest {
     void shouldSuccessfullyEndSnapshotSync() {
         startSnapshotWithOrders();
 
-        orderBookManager.endSnapshotSync(INSTRUMENT_ID);
+        orderBookManager.endSnapshotSync(INSTRUMENT_ID, SEQUENCE_NUMBER);
 
         OrderBookContext context = contextsByInstrumentId.get(INSTRUMENT_ID);
         assertAll(
@@ -189,7 +190,7 @@ public class DefaultOrderBookManagerTest {
                 INSTRUMENT_ID, SEQUENCE_NUMBER, EXPECTED_ORDER_COUNT);
         orderBookManager.addSnapshot(INSTRUMENT_ID, ORDER_ID, BID_PRICE, QUANTITY, Side.BID);
 
-        orderBookManager.endSnapshotSync(INSTRUMENT_ID);
+        orderBookManager.endSnapshotSync(INSTRUMENT_ID, SEQUENCE_NUMBER);
 
         OrderBookContext context = contextsByInstrumentId.get(INSTRUMENT_ID);
         assertAll(
@@ -351,7 +352,7 @@ public class DefaultOrderBookManagerTest {
     void shouldMarkOutOfSyncAndRethrowWhenAddingDuplicateOrder(Operation operation) {
         startSnapshotWithOrders();
         if (operation == Operation.ADD) {
-            orderBookManager.endSnapshotSync(INSTRUMENT_ID);
+            orderBookManager.endSnapshotSync(INSTRUMENT_ID, SEQUENCE_NUMBER);
         }
 
         assertThrows(IllegalArgumentException.class,
@@ -377,7 +378,7 @@ public class DefaultOrderBookManagerTest {
     void shouldRejectInvalidQuantityAndMarkOutOfSync(Operation operation, long quantity) {
         startSnapshotWithOrders();
         if (operation != Operation.ADD_SNAPSHOT) {
-            orderBookManager.endSnapshotSync(INSTRUMENT_ID);
+            orderBookManager.endSnapshotSync(INSTRUMENT_ID, SEQUENCE_NUMBER);
         }
 
         assertThrows(IllegalArgumentException.class, () -> {
@@ -401,7 +402,7 @@ public class DefaultOrderBookManagerTest {
     void shouldRejectNullSideAndMarkOutOfSync(Operation operation) {
         startSnapshotWithOrders();
         if (operation == Operation.ADD) {
-            orderBookManager.endSnapshotSync(INSTRUMENT_ID);
+            orderBookManager.endSnapshotSync(INSTRUMENT_ID, SEQUENCE_NUMBER);
         }
 
         assertThrows(IllegalArgumentException.class, () -> {
@@ -421,7 +422,7 @@ public class DefaultOrderBookManagerTest {
     void shouldCompleteEmptySnapshotAndAcceptFirstIncrementalOrder() {
         orderBookManager.startSnapshotSync(INSTRUMENT_ID, SEQUENCE_NUMBER, 0L);
 
-        orderBookManager.endSnapshotSync(INSTRUMENT_ID);
+        orderBookManager.endSnapshotSync(INSTRUMENT_ID, SEQUENCE_NUMBER);
 
         OrderBookContext context = contextsByInstrumentId.get(INSTRUMENT_ID);
         assertAll(
@@ -446,7 +447,7 @@ public class DefaultOrderBookManagerTest {
         startSnapshotWithOrders();
         orderBookManager.addSnapshot(INSTRUMENT_ID, NEW_ORDER_ID, BID_PRICE, QUANTITY, Side.BID);
 
-        orderBookManager.endSnapshotSync(INSTRUMENT_ID);
+        orderBookManager.endSnapshotSync(INSTRUMENT_ID, SEQUENCE_NUMBER);
 
         OrderBookContext context = contextsByInstrumentId.get(INSTRUMENT_ID);
         assertAll(
@@ -460,6 +461,16 @@ public class DefaultOrderBookManagerTest {
                 () -> assertEquals(2 * QUANTITY,
                         context.getOrderBook().getPriceLevel(BID_PRICE, Side.BID).getQuantity())
         );
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {SEQUENCE_NUMBER - 1, SEQUENCE_NUMBER + 1})
+    void shouldMarkOutOfSyncWhenSnapshotEndSequenceDoesNotMatchStart(long endSequenceNumber) {
+        startSnapshotWithOrders();
+
+        orderBookManager.endSnapshotSync(INSTRUMENT_ID, endSequenceNumber);
+
+        assertOutOfSyncWithoutApplyingUpdate();
     }
 
     @ParameterizedTest
@@ -478,7 +489,7 @@ public class DefaultOrderBookManagerTest {
     void shouldStartFreshSnapshotFromAnyStateAndResumeUpdates(OrderBookState initialState) {
         startSnapshotWithOrders();
         if (initialState == OrderBookState.LIVE || initialState == OrderBookState.OUT_OF_SYNC) {
-            orderBookManager.endSnapshotSync(INSTRUMENT_ID);
+            orderBookManager.endSnapshotSync(INSTRUMENT_ID, SEQUENCE_NUMBER);
         }
         if (initialState == OrderBookState.OUT_OF_SYNC) {
             orderBookManager.modifyOrder(INSTRUMENT_ID, SEQUENCE_NUMBER + 2, ORDER_ID, QUANTITY + 10L);
@@ -505,7 +516,7 @@ public class DefaultOrderBookManagerTest {
         );
 
         orderBookManager.addSnapshot(INSTRUMENT_ID, NEW_ORDER_ID, ASK_PRICE, QUANTITY, Side.ASK);
-        orderBookManager.endSnapshotSync(INSTRUMENT_ID);
+        orderBookManager.endSnapshotSync(INSTRUMENT_ID, newSnapshotSequence);
         assertEquals(OrderBookState.LIVE, context.getState());
 
         orderBookManager.addOrder(INSTRUMENT_ID, newSnapshotSequence + 1,
@@ -546,7 +557,7 @@ public class DefaultOrderBookManagerTest {
         long otherSequenceNumber = 500L;
         orderBookManager.startSnapshotSync(otherInstrumentId, otherSequenceNumber, 1L);
         orderBookManager.addSnapshot(otherInstrumentId, ORDER_ID, ASK_PRICE, QUANTITY + 10L, Side.ASK);
-        orderBookManager.endSnapshotSync(otherInstrumentId);
+        orderBookManager.endSnapshotSync(otherInstrumentId, otherSequenceNumber);
         OrderBookContext context = contextsByInstrumentId.get(INSTRUMENT_ID);
         OrderBookContext otherContext = contextsByInstrumentId.get(otherInstrumentId);
         assertNotSame(context.getOrderBook(), otherContext.getOrderBook());
@@ -571,7 +582,7 @@ public class DefaultOrderBookManagerTest {
 
         orderBookManager.startSnapshotSync(INSTRUMENT_ID, SEQUENCE_NUMBER + 10, 0L);
         assertOtherInstrumentUnchanged(otherContext, otherSequenceNumber + 1);
-        orderBookManager.endSnapshotSync(INSTRUMENT_ID);
+        orderBookManager.endSnapshotSync(INSTRUMENT_ID, SEQUENCE_NUMBER + 10);
         assertAll(
                 () -> assertEquals(2, contextsByInstrumentId.size()),
                 () -> assertEquals(OrderBookState.LIVE, contextsByInstrumentId.get(INSTRUMENT_ID).getState()),
@@ -618,7 +629,7 @@ public class DefaultOrderBookManagerTest {
             case DELETE -> orderBookManager.deleteOrder(instrumentId, sequenceNumber, orderId);
             case ADD_SNAPSHOT -> orderBookManager.addSnapshot(
                     instrumentId, orderId, BID_PRICE + 10L, QUANTITY, Side.BID);
-            case END_SNAPSHOT -> orderBookManager.endSnapshotSync(instrumentId);
+            case END_SNAPSHOT -> orderBookManager.endSnapshotSync(instrumentId, sequenceNumber);
         }
     }
 
@@ -639,7 +650,7 @@ public class DefaultOrderBookManagerTest {
 
     private void completeSnapshotSync() {
         startSnapshotWithOrders();
-        orderBookManager.endSnapshotSync(INSTRUMENT_ID);
+        orderBookManager.endSnapshotSync(INSTRUMENT_ID, SEQUENCE_NUMBER);
         assertEquals(OrderBookState.LIVE, contextsByInstrumentId.get(INSTRUMENT_ID).getState());
     }
 

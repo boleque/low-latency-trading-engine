@@ -66,7 +66,7 @@ public final class OrderBookUpdater implements MarketDataListener {
     @Override
     public void onSnapshotEnd(long instrumentId, long sequenceNumber) {
         try {
-            orderBookManager.endSnapshotSync(instrumentId);
+            orderBookManager.endSnapshotSync(instrumentId, sequenceNumber);
         } catch (RuntimeException e) {
             errorHandler.onError(e);
         }

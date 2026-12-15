@@ -67,7 +67,7 @@ public class DefaultOrderBookManager implements OrderBookManager {
     }
 
     @Override
-    public void endSnapshotSync(long instrumentId) {
+    public void endSnapshotSync(long instrumentId, long sequenceNumber) {
         OrderBookContext context = contextsByInstrumentId.get(instrumentId);
         if (context == null) {
             return;
@@ -77,6 +77,11 @@ public class DefaultOrderBookManager implements OrderBookManager {
             if (context.getState() == OrderBookState.LIVE) {
                 context.setState(OrderBookState.OUT_OF_SYNC);
             }
+            return;
+        }
+
+        if (sequenceNumber != context.getLastSequenceNumber()) {
+            context.setState(OrderBookState.OUT_OF_SYNC);
             return;
         }
 
