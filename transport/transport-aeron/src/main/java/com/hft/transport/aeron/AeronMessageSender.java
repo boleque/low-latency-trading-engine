@@ -5,7 +5,7 @@ import org.agrona.DirectBuffer;
 import com.hft.transport.api.MessageSender;
 
 
-public class AeronMessageSender implement MessageSender {
+public class AeronMessageSender implements MessageSender {
     
     private final Publication publication;
 
@@ -15,12 +15,12 @@ public class AeronMessageSender implement MessageSender {
     }
 
     @Override
-    long send(DirectBuffer buffer, int offset, int length) {
+    public long send(DirectBuffer buffer, int offset, int length) {
         return publication.offer(buffer, offset, length);
     }
 
     @Override
-    void close() {
+    public void close() {
         publication.close();
     }
 
