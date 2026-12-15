@@ -10,6 +10,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import com.hft.tradingengine.orderbook.OperationResult;
 import com.hft.tradingengine.orderbook.OrderBook;
 import com.hft.tradingengine.orderbook.TreeOrderBook;
 import com.hft.tradingengine.orderbook.Side;
@@ -349,25 +350,25 @@ public class DefaultOrderBookManagerTest {
 
     @ParameterizedTest
     @EnumSource(value = Operation.class, names = {"ADD", "ADD_SNAPSHOT"})
-    void shouldMarkOutOfSyncAndRethrowWhenAddingDuplicateOrder(Operation operation) {
+    void shouldMarkOutOfSyncWhenAddingDuplicateOrder(Operation operation) {
         startSnapshotWithOrders();
         if (operation == Operation.ADD) {
             orderBookManager.endSnapshotSync(INSTRUMENT_ID, SEQUENCE_NUMBER);
         }
 
-        assertThrows(IllegalArgumentException.class,
-                () -> applyOperation(operation, INSTRUMENT_ID, SEQUENCE_NUMBER + 1, ORDER_ID));
+        assertEquals(OperationResult.DUPLICATE_ORDER,
+                applyOperation(operation, INSTRUMENT_ID, SEQUENCE_NUMBER + 1, ORDER_ID));
 
         assertOutOfSyncWithoutApplyingUpdate();
     }
 
     @ParameterizedTest
     @EnumSource(value = Operation.class, names = {"MODIFY", "DELETE"})
-    void shouldMarkOutOfSyncAndRethrowWhenUpdatingMissingOrder(Operation operation) {
+    void shouldMarkOutOfSyncWhenUpdatingMissingOrder(Operation operation) {
         completeSnapshotSync();
 
-        assertThrows(NoSuchElementException.class,
-                () -> applyOperation(operation, INSTRUMENT_ID, SEQUENCE_NUMBER + 1, NEW_ORDER_ID));
+        assertEquals(OperationResult.UNKNOWN_ORDER,
+                applyOperation(operation, INSTRUMENT_ID, SEQUENCE_NUMBER + 1, NEW_ORDER_ID));
 
         assertOutOfSyncWithoutApplyingUpdate();
         assertNewOrderAbsent();
@@ -381,17 +382,17 @@ public class DefaultOrderBookManagerTest {
             orderBookManager.endSnapshotSync(INSTRUMENT_ID, SEQUENCE_NUMBER);
         }
 
-        assertThrows(IllegalArgumentException.class, () -> {
-            switch (operation) {
-                case ADD -> orderBookManager.addOrder(INSTRUMENT_ID, SEQUENCE_NUMBER + 1,
-                        NEW_ORDER_ID, BID_PRICE, quantity, Side.BID);
-                case MODIFY -> orderBookManager.modifyOrder(
-                        INSTRUMENT_ID, SEQUENCE_NUMBER + 1, ORDER_ID, quantity);
-                case ADD_SNAPSHOT -> orderBookManager.addSnapshot(
-                        INSTRUMENT_ID, NEW_ORDER_ID, BID_PRICE, quantity, Side.BID);
-                default -> throw new AssertionError("Unexpected operation: " + operation);
-            }
-        });
+        OperationResult result = switch (operation) {
+            case ADD -> orderBookManager.addOrder(INSTRUMENT_ID, SEQUENCE_NUMBER + 1,
+                    NEW_ORDER_ID, BID_PRICE, quantity, Side.BID);
+            case MODIFY -> orderBookManager.modifyOrder(
+                    INSTRUMENT_ID, SEQUENCE_NUMBER + 1, ORDER_ID, quantity);
+            case ADD_SNAPSHOT -> orderBookManager.addSnapshot(
+                    INSTRUMENT_ID, NEW_ORDER_ID, BID_PRICE, quantity, Side.BID);
+            default -> throw new AssertionError("Unexpected operation: " + operation);
+        };
+
+        assertEquals(OperationResult.INVALID_QUANTITY, result);
 
         assertOutOfSyncWithoutApplyingUpdate();
         assertNewOrderAbsent();
@@ -621,16 +622,19 @@ public class DefaultOrderBookManagerTest {
         applyOperation(operation, instrumentId, sequenceNumber, orderId);
     }
 
-    private void applyOperation(Operation operation, long instrumentId, long sequenceNumber, long orderId) {
-        switch (operation) {
+    private OperationResult applyOperation(Operation operation, long instrumentId, long sequenceNumber, long orderId) {
+        return switch (operation) {
             case ADD -> orderBookManager.addOrder(
                     instrumentId, sequenceNumber, orderId, BID_PRICE + 10L, QUANTITY, Side.BID);
             case MODIFY -> orderBookManager.modifyOrder(instrumentId, sequenceNumber, orderId, QUANTITY + 10L);
             case DELETE -> orderBookManager.deleteOrder(instrumentId, sequenceNumber, orderId);
             case ADD_SNAPSHOT -> orderBookManager.addSnapshot(
                     instrumentId, orderId, BID_PRICE + 10L, QUANTITY, Side.BID);
-            case END_SNAPSHOT -> orderBookManager.endSnapshotSync(instrumentId, sequenceNumber);
-        }
+            case END_SNAPSHOT -> {
+                orderBookManager.endSnapshotSync(instrumentId, sequenceNumber);
+                yield null;
+            }
+        };
     }
 
     private enum Operation {

@@ -6,6 +6,7 @@ import org.agrona.ErrorHandler;
 
 import com.hft.marketdataprotocol.MarketDataListener;
 import com.hft.marketdataprotocol.sbe.Side;
+import com.hft.tradingengine.orderbook.OperationResult;
 import com.hft.tradingengine.orderbookmanager.OrderBookManager;
 
 public final class OrderBookUpdater implements MarketDataListener {
@@ -21,7 +22,8 @@ public final class OrderBookUpdater implements MarketDataListener {
     @Override
     public void onOrderAdd(long instrumentId, long sequenceNumber, long orderId, Side side, long price, long quantity) {
         try {
-            orderBookManager.addOrder(instrumentId, sequenceNumber, orderId, price, quantity, toDomainSide(side));
+            report(orderBookManager.addOrder(instrumentId, sequenceNumber, orderId, price, quantity, toDomainSide(side)),
+                    instrumentId, orderId);
         } catch (RuntimeException e) {
             errorHandler.onError(e);
         }
@@ -30,7 +32,7 @@ public final class OrderBookUpdater implements MarketDataListener {
     @Override
     public void onOrderModify(long instrumentId, long sequenceNumber, long orderId, long quantity) {
         try {
-            orderBookManager.modifyOrder(instrumentId, sequenceNumber, orderId, quantity);
+            report(orderBookManager.modifyOrder(instrumentId, sequenceNumber, orderId, quantity), instrumentId, orderId);
         } catch (RuntimeException e) {
             errorHandler.onError(e);
         }
@@ -39,7 +41,7 @@ public final class OrderBookUpdater implements MarketDataListener {
     @Override
     public void onOrderDelete(long instrumentId, long sequenceNumber, long orderId) {
         try {
-            orderBookManager.deleteOrder(instrumentId, sequenceNumber, orderId);
+            report(orderBookManager.deleteOrder(instrumentId, sequenceNumber, orderId), instrumentId, orderId);
         } catch (RuntimeException e) {
             errorHandler.onError(e);
         }
@@ -57,7 +59,8 @@ public final class OrderBookUpdater implements MarketDataListener {
     @Override
     public void onSnapshotOrder(long instrumentId, long orderId, Side side, long price, long quantity) {
         try {
-            orderBookManager.addSnapshot(instrumentId, orderId, price, quantity, toDomainSide(side));
+            report(orderBookManager.addSnapshot(instrumentId, orderId, price, quantity, toDomainSide(side)),
+                    instrumentId, orderId);
         } catch (RuntimeException e) {
             errorHandler.onError(e);
         }
@@ -82,6 +85,13 @@ public final class OrderBookUpdater implements MarketDataListener {
     public void onMalformed(int templateId, int length) {
         errorHandler.onError(new IllegalStateException(
                 "Malformed market data message: templateId=" + templateId + ", length=" + length));
+    }
+
+    private void report(OperationResult result, long instrumentId, long orderId) {
+        if (result != OperationResult.APPLIED && result != OperationResult.IGNORED) {
+            errorHandler.onError(new IllegalStateException("Order book operation rejected: " + result
+                    + ", instrumentId=" + instrumentId + ", orderId=" + orderId));
+        }
     }
 
     private static com.hft.tradingengine.orderbook.Side toDomainSide(Side side) {

@@ -18,11 +18,9 @@ public interface OrderBook {
 
     void forEachPriceLevel(Side side, Consumer<PriceLevel> consumer);
 
-    void addOrder(long orderId, long price, long quantity, Side side);
+    OperationResult addOrder(long orderId, long price, long quantity, Side side);
 
-    /** @throws NoSuchElementException if the order does not exist */
-    void modifyOrder(long orderId, long newQuantity);
+    OperationResult modifyOrder(long orderId, long newQuantity);
 
-    /** @throws NoSuchElementException if the order does not exist */
-    void deleteOrder(long orderId);
+    OperationResult deleteOrder(long orderId);
 }

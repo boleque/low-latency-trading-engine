@@ -52,15 +52,15 @@ public final class TreeOrderBook implements OrderBook {
     }
 
     @Override
-    public void addOrder(long orderId, long price, long quantity, Side side) {
+    public OperationResult addOrder(long orderId, long price, long quantity, Side side) {
         NavigableMap<Long, PriceLevel> priceLevels = getPriceLevels(side);
 
         if (ordersById.containsKey(orderId)) {
-            throw new IllegalArgumentException("Order with ID " + orderId + " already exists.");
+            return OperationResult.DUPLICATE_ORDER;
         }
 
         if (quantity <= 0) {
-            throw new IllegalArgumentException("Quantity must be greater than zero.");
+            return OperationResult.INVALID_QUANTITY;
         }
 
         PriceLevel priceLevel = priceLevels.get(price);
@@ -73,24 +73,30 @@ public final class TreeOrderBook implements OrderBook {
         }
 
         ordersById.put(orderId, new Order(orderId, side, priceLevel, quantity));
+        return OperationResult.APPLIED;
     }
 
     @Override
-    public void modifyOrder(long orderId, long newQuantity) {
+    public OperationResult modifyOrder(long orderId, long newQuantity) {
         if (newQuantity <= 0) {
-            throw new IllegalArgumentException("New quantity must be greater than zero.");
+            return OperationResult.INVALID_QUANTITY;
         }
 
-        Order order = requireOrder(orderId);
+        Order order = ordersById.get(orderId);
+        if (order == null) {
+            return OperationResult.UNKNOWN_ORDER;
+        }
+
         order.level.quantity += newQuantity - order.quantity;
         order.quantity = newQuantity;
+        return OperationResult.APPLIED;
     }
 
     @Override
-    public void deleteOrder(long orderId) {
+    public OperationResult deleteOrder(long orderId) {
         Order order = ordersById.remove(orderId);
         if (order == null) {
-            throw orderNotFound(orderId);
+            return OperationResult.UNKNOWN_ORDER;
         }
 
         PriceLevel priceLevel = order.level;
@@ -100,18 +106,15 @@ public final class TreeOrderBook implements OrderBook {
             priceLevel.quantity -= order.quantity;
             priceLevel.orderCount--;
         }
+        return OperationResult.APPLIED;
     }
 
     private Order requireOrder(long orderId) {
         Order order = ordersById.get(orderId);
         if (order == null) {
-            throw orderNotFound(orderId);
+            throw new NoSuchElementException("Order with ID " + orderId + " does not exist.");
         }
         return order;
-    }
-
-    private static NoSuchElementException orderNotFound(long orderId) {
-        return new NoSuchElementException("Order with ID " + orderId + " does not exist.");
     }
 
     private NavigableMap<Long, PriceLevel> getPriceLevels(Side side) {

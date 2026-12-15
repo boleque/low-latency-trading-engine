@@ -77,17 +77,15 @@ public class TreeOrderBookTest extends OrderBookContractTest {
     }
 
     @Test
-    void shouldThrowExceptionWhenOrderAlreadyExists() {
+    void shouldReturnDuplicateOrderWhenOrderAlreadyExists() {
         orderBook.addOrder(ORDER_ID, PRICE, QUANTITY, Side.ASK);
 
-        assertThrows(IllegalArgumentException.class,
-                () -> orderBook.addOrder(ORDER_ID, PRICE, QUANTITY, Side.ASK));
+        assertEquals(OperationResult.DUPLICATE_ORDER, orderBook.addOrder(ORDER_ID, PRICE, QUANTITY, Side.ASK));
     }
 
     @Test
-    void shouldThrowExceptionWhenOrderQuantityIsNegative() {
-        assertThrows(IllegalArgumentException.class,
-                () -> orderBook.addOrder(ORDER_ID, PRICE, -QUANTITY, Side.BID));
+    void shouldReturnInvalidQuantityWhenOrderQuantityIsNegative() {
+        assertEquals(OperationResult.INVALID_QUANTITY, orderBook.addOrder(ORDER_ID, PRICE, -QUANTITY, Side.BID));
     }
 
     @Test
@@ -107,12 +105,11 @@ public class TreeOrderBookTest extends OrderBookContractTest {
     }
 
     @Test
-    void shouldThrowConsistentExceptionWhenOrderDoesNotExist() {
+    void shouldReturnUnknownOrderWhenOrderDoesNotExist() {
         assertAll(
                 () -> assertThrows(NoSuchElementException.class, () -> orderBook.getOrder(ORDER_ID)),
-                () -> assertThrows(NoSuchElementException.class,
-                        () -> orderBook.modifyOrder(ORDER_ID, QUANTITY)),
-                () -> assertThrows(NoSuchElementException.class, () -> orderBook.deleteOrder(ORDER_ID))
+                () -> assertEquals(OperationResult.UNKNOWN_ORDER, orderBook.modifyOrder(ORDER_ID, QUANTITY)),
+                () -> assertEquals(OperationResult.UNKNOWN_ORDER, orderBook.deleteOrder(ORDER_ID))
         );
     }
 

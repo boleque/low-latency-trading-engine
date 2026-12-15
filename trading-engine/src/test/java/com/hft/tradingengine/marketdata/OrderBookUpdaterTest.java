@@ -7,6 +7,7 @@ import java.util.NoSuchElementException;
 import org.junit.jupiter.api.Test;
 
 import com.hft.marketdataprotocol.sbe.Side;
+import com.hft.tradingengine.orderbook.OperationResult;
 import com.hft.tradingengine.orderbookmanager.OrderBookManager;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -106,6 +107,33 @@ public class OrderBookUpdaterTest {
     }
 
     @Test
+    void shouldReportRejectedOperation() {
+        manager.result = OperationResult.UNKNOWN_ORDER;
+
+        updater.onOrderAdd(INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID, Side.BID, PRICE, QUANTITY);
+        updater.onOrderModify(INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID, QUANTITY);
+        updater.onOrderDelete(INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID);
+        updater.onSnapshotOrder(INSTRUMENT_ID, ORDER_ID, Side.ASK, PRICE, QUANTITY);
+
+        assertEquals(4, errors.size());
+        errors.forEach(error -> assertEquals(
+                "Order book operation rejected: UNKNOWN_ORDER, instrumentId=7, orderId=42", error.getMessage()));
+    }
+
+    @Test
+    void shouldNotReportIgnoredOperation() {
+        manager.result = OperationResult.IGNORED;
+
+        updater.onOrderAdd(INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID, Side.BID, PRICE, QUANTITY);
+        updater.onOrderModify(INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID, QUANTITY);
+        updater.onOrderDelete(INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID);
+        updater.onSnapshotOrder(INSTRUMENT_ID, ORDER_ID, Side.ASK, PRICE, QUANTITY);
+
+        assertEquals(4, manager.calls.size());
+        assertTrue(errors.isEmpty());
+    }
+
+    @Test
     void shouldReportNullSideWithoutCallingManager() {
         updater.onOrderAdd(INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID, Side.NULL_VAL, PRICE, QUANTITY);
         updater.onSnapshotOrder(INSTRUMENT_ID, ORDER_ID, Side.NULL_VAL, PRICE, QUANTITY);
@@ -143,6 +171,7 @@ public class OrderBookUpdaterTest {
 
         private final List<List<Object>> calls = new ArrayList<>();
         private RuntimeException failure;
+        private OperationResult result = OperationResult.APPLIED;
 
         @Override
         public void startSnapshotSync(long instrumentId, long sequenceNumber, long expectedOrderCount) {
@@ -150,10 +179,11 @@ public class OrderBookUpdaterTest {
         }
 
         @Override
-        public void addSnapshot(
+        public OperationResult addSnapshot(
                 long instrumentId, long orderId, long price, long quantity,
                 com.hft.tradingengine.orderbook.Side side) {
             record(List.of("addSnapshot", instrumentId, orderId, price, quantity, side));
+            return result;
         }
 
         @Override
@@ -162,20 +192,23 @@ public class OrderBookUpdaterTest {
         }
 
         @Override
-        public void addOrder(
+        public OperationResult addOrder(
                 long instrumentId, long sequenceNumber, long orderId, long price, long quantity,
                 com.hft.tradingengine.orderbook.Side side) {
             record(List.of("addOrder", instrumentId, sequenceNumber, orderId, price, quantity, side));
+            return result;
         }
 
         @Override
-        public void modifyOrder(long instrumentId, long sequenceNumber, long orderId, long newQuantity) {
+        public OperationResult modifyOrder(long instrumentId, long sequenceNumber, long orderId, long newQuantity) {
             record(List.of("modifyOrder", instrumentId, sequenceNumber, orderId, newQuantity));
+            return result;
         }
 
         @Override
-        public void deleteOrder(long instrumentId, long sequenceNumber, long orderId) {
+        public OperationResult deleteOrder(long instrumentId, long sequenceNumber, long orderId) {
             record(List.of("deleteOrder", instrumentId, sequenceNumber, orderId));
+            return result;
         }
 
         private void record(List<Object> call) {

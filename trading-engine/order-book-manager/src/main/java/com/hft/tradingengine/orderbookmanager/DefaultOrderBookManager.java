@@ -2,6 +2,7 @@ package com.hft.tradingengine.orderbookmanager;
 
 import org.agrona.collections.Long2ObjectHashMap;
 
+import com.hft.tradingengine.orderbook.OperationResult;
 import com.hft.tradingengine.orderbook.OrderBook;
 import com.hft.tradingengine.orderbookmanager.model.OrderBookContext;
 import com.hft.tradingengine.orderbookmanager.model.OrderBookState;
@@ -38,7 +39,7 @@ public class DefaultOrderBookManager implements OrderBookManager {
     }
 
     @Override
-    public void addSnapshot(
+    public OperationResult addSnapshot(
         long instrumentId, 
         long orderId, 
         long price, 
@@ -47,23 +48,29 @@ public class DefaultOrderBookManager implements OrderBookManager {
     ) {
         OrderBookContext context = contextsByInstrumentId.get(instrumentId);
         if (context == null) {
-            return;
+            return OperationResult.IGNORED;
         }
 
         if (context.getState() != OrderBookState.SYNC_IN_PROGRESS) {
             if (context.getState() == OrderBookState.LIVE) {
                 context.setState(OrderBookState.OUT_OF_SYNC);
             }
-            return;
+            return OperationResult.IGNORED;
         }
 
+        OperationResult result;
         try {
             OrderBook orderBook = context.getOrderBook();
-            orderBook.addOrder(orderId, price, quantity, side);
+            result = orderBook.addOrder(orderId, price, quantity, side);
         } catch (RuntimeException e) {
             context.setState(OrderBookState.OUT_OF_SYNC);
             throw e;
         }
+
+        if (result != OperationResult.APPLIED) {
+            context.setState(OrderBookState.OUT_OF_SYNC);
+        }
+        return result;
     }
 
     @Override
@@ -96,7 +103,7 @@ public class DefaultOrderBookManager implements OrderBookManager {
     // Incremental updates
 
     @Override
-    public void addOrder(
+    public OperationResult addOrder(
         long instrumentId, 
         long sequenceNumber, 
         long orderId, 
@@ -106,25 +113,27 @@ public class DefaultOrderBookManager implements OrderBookManager {
     ) {
         OrderBookContext context = contextsByInstrumentId.get(instrumentId);
         if (context == null) {
-            return;
+            return OperationResult.IGNORED;
         }
 
         if (!canApplyIncrementalUpdate(context, sequenceNumber)) {
-            return;
+            return OperationResult.IGNORED;
         }
 
+        OperationResult result;
         try {
             OrderBook orderBook = context.getOrderBook();
-            orderBook.addOrder(orderId, price, quantity, side);
-            context.setLastSequenceNumber(sequenceNumber);
+            result = orderBook.addOrder(orderId, price, quantity, side);
         } catch (RuntimeException e) {
             context.setState(OrderBookState.OUT_OF_SYNC);
             throw e;
         }
+
+        return completeIncrementalUpdate(context, sequenceNumber, result);
     }
 
     @Override
-    public void modifyOrder(
+    public OperationResult modifyOrder(
         long instrumentId, 
         long sequenceNumber, 
         long orderId, 
@@ -132,47 +141,48 @@ public class DefaultOrderBookManager implements OrderBookManager {
     ) {
         OrderBookContext context = contextsByInstrumentId.get(instrumentId);
         if (context == null) {
-            return;
+            return OperationResult.IGNORED;
         }
 
         if (!canApplyIncrementalUpdate(context, sequenceNumber)) {
-            return;
+            return OperationResult.IGNORED;
         }
 
-        try {
-            OrderBook orderBook = context.getOrderBook();
-            orderBook.modifyOrder(orderId, newQuantity);
-            context.setLastSequenceNumber(sequenceNumber);
-        } catch (RuntimeException e) {
-            context.setState(OrderBookState.OUT_OF_SYNC);
-            throw e;
-        }
-
+        OperationResult result = context.getOrderBook().modifyOrder(orderId, newQuantity);
+        return completeIncrementalUpdate(context, sequenceNumber, result);
     }
 
     @Override
-    public void deleteOrder(
+    public OperationResult deleteOrder(
         long instrumentId,
         long sequenceNumber,
         long orderId
     ) {
         OrderBookContext context = contextsByInstrumentId.get(instrumentId);
         if (context == null) {
-            return;
+            return OperationResult.IGNORED;
         }
 
         if (!canApplyIncrementalUpdate(context, sequenceNumber)) {
-            return;
+            return OperationResult.IGNORED;
         }
 
-        try {
-            OrderBook orderBook = context.getOrderBook();
-            orderBook.deleteOrder(orderId);
-            context.setLastSequenceNumber(sequenceNumber);
-        } catch (RuntimeException e) {
+        OperationResult result = context.getOrderBook().deleteOrder(orderId);
+        return completeIncrementalUpdate(context, sequenceNumber, result);
+    }
+
+    private OperationResult completeIncrementalUpdate(
+        OrderBookContext context,
+        long sequenceNumber,
+        OperationResult result
+    ) {
+        if (result != OperationResult.APPLIED) {
             context.setState(OrderBookState.OUT_OF_SYNC);
-            throw e;
+            return result;
         }
+
+        context.setLastSequenceNumber(sequenceNumber);
+        return OperationResult.APPLIED;
     }
 
     private boolean canApplyIncrementalUpdate(
