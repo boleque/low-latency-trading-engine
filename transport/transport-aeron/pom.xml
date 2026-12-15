@@ -26,7 +26,6 @@
         <dependency>
             <groupId>org.agrona</groupId>
             <artifactId>agrona</artifactId>
-            <version>${agrona.version}</version>
         </dependency>
         <dependency>
             <groupId>com.hft</groupId>

@@ -1,9 +1,8 @@
 package com.hft.tradingengine.orderbookmanager;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.NoSuchElementException;
 
+import org.agrona.collections.Long2ObjectHashMap;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -37,12 +36,12 @@ public class DefaultOrderBookManagerTest {
     private static final long ASK_PRICE = 1100L;
     private static final long QUANTITY = 20L;
 
-    private Map<Long, OrderBookContext> contextsByInstrumentId;
+    private Long2ObjectHashMap<OrderBookContext> contextsByInstrumentId;
     private DefaultOrderBookManager orderBookManager;
 
     @BeforeEach
     void setUp() {
-        contextsByInstrumentId = new HashMap<>();
+        contextsByInstrumentId = new Long2ObjectHashMap<>();
         orderBookManager = new DefaultOrderBookManager(
                 TreeOrderBook::new, contextsByInstrumentId);
     }

@@ -1,13 +1,13 @@
 package com.hft.tradingengine.orderbook;
 
 import java.util.Comparator;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.NavigableMap;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.TreeMap;
 import java.util.function.Consumer;
+
+import org.agrona.collections.Long2ObjectHashMap;
 
 import com.hft.tradingengine.orderbook.model.Order;
 import com.hft.tradingengine.orderbook.model.PriceLevel;
@@ -19,7 +19,7 @@ public final class TreeOrderBook implements OrderBook {
 
     private final NavigableMap<Long, PriceLevel> asksPriceLevelsMap = new TreeMap<>();
 
-    private final Map<Long, OrderEntry> ordersById = new HashMap<>();
+    private final Long2ObjectHashMap<OrderEntry> ordersById = new Long2ObjectHashMap<>();
 
     @Override
     public long getBestBid() {

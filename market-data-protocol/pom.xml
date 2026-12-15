@@ -15,7 +15,6 @@
 
     <properties>
         <sbe.version>1.42.1</sbe.version>
-        <agrona.version>2.7.2</agrona.version>
         <aeron.version>1.54.0</aeron.version>
     </properties>
 
@@ -28,7 +27,6 @@
         <dependency>
             <groupId>org.agrona</groupId>
             <artifactId>agrona</artifactId>
-            <version>${agrona.version}</version>
         </dependency>
         <dependency>
             <groupId>io.aeron</groupId>

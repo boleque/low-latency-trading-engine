@@ -26,6 +26,10 @@
             <scope>provided</scope>
         </dependency>
         <dependency>
+            <groupId>org.agrona</groupId>
+            <artifactId>agrona</artifactId>
+        </dependency>
+        <dependency>
             <groupId>com.hft</groupId>
             <artifactId>common</artifactId>
             <version>${project.version}</version>

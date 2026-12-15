@@ -1,6 +1,6 @@
 package com.hft.tradingengine.orderbookmanager;
 
-import java.util.Map;
+import org.agrona.collections.Long2ObjectHashMap;
 
 import com.hft.tradingengine.orderbook.OrderBook;
 import com.hft.tradingengine.orderbookmanager.model.OrderBookContext;
@@ -15,7 +15,7 @@ public class DefaultOrderBookManager implements OrderBookManager {
 
     private final OrderBookFactory orderBookFactory;
 
-    private final Map<Long, OrderBookContext> contextsByInstrumentId;
+    private final Long2ObjectHashMap<OrderBookContext> contextsByInstrumentId;
 
     @Override
     public void startSnapshotSync(

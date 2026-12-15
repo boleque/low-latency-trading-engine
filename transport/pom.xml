@@ -14,10 +14,6 @@
     <packaging>pom</packaging>
     <name>Transport</name>
 
-    <properties>
-        <agrona.version>2.7.2</agrona.version>
-    </properties>
-
     <modules>
         <module>transport-api</module>
         <module>transport-aeron</module>

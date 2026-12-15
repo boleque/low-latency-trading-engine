@@ -1,9 +1,8 @@
 package com.hft.tradingengine.marketdata;
 
-import java.util.HashMap;
-
 import io.aeron.Subscription;
 import org.agrona.ErrorHandler;
+import org.agrona.collections.Long2ObjectHashMap;
 import org.agrona.concurrent.AgentRunner;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,7 +29,7 @@ public class MarketDataConfiguration {
 
     @Bean
     public OrderBookManager orderBookManager() {
-        return new DefaultOrderBookManager(TreeOrderBook::new, new HashMap<>());
+        return new DefaultOrderBookManager(TreeOrderBook::new, new Long2ObjectHashMap<>());
     }
 
     @Bean
