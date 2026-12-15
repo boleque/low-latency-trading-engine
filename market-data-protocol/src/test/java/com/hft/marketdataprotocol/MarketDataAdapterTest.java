@@ -6,25 +6,17 @@ import org.agrona.concurrent.UnsafeBuffer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import com.hft.marketdataprotocol.codec.SbeOrderAddMessageEncoder;
-import com.hft.marketdataprotocol.codec.SbeOrderDeleteMessageEncoder;
-import com.hft.marketdataprotocol.codec.SbeOrderModifyMessageEncoder;
-import com.hft.marketdataprotocol.codec.SbeSnapshotEndMessageEncoder;
-import com.hft.marketdataprotocol.codec.SbeSnapshotOrderMessageEncoder;
-import com.hft.marketdataprotocol.codec.SbeSnapshotStartMessageEncoder;
 import com.hft.marketdataprotocol.sbe.MessageHeaderDecoder;
 import com.hft.marketdataprotocol.sbe.MessageHeaderEncoder;
 import com.hft.marketdataprotocol.sbe.OrderAddDecoder;
-import com.hft.marketdataprotocol.sbe.OrderAddDto;
 import com.hft.marketdataprotocol.sbe.OrderAddEncoder;
-import com.hft.marketdataprotocol.sbe.OrderDeleteDto;
-import com.hft.marketdataprotocol.sbe.OrderModifyDto;
+import com.hft.marketdataprotocol.sbe.OrderDeleteEncoder;
+import com.hft.marketdataprotocol.sbe.OrderModifyEncoder;
 import com.hft.marketdataprotocol.sbe.Side;
-import com.hft.marketdataprotocol.sbe.SnapshotEndDto;
+import com.hft.marketdataprotocol.sbe.SnapshotEndEncoder;
 import com.hft.marketdataprotocol.sbe.SnapshotOrderDecoder;
-import com.hft.marketdataprotocol.sbe.SnapshotOrderDto;
 import com.hft.marketdataprotocol.sbe.SnapshotOrderEncoder;
-import com.hft.marketdataprotocol.sbe.SnapshotStartDto;
+import com.hft.marketdataprotocol.sbe.SnapshotStartEncoder;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -61,12 +53,7 @@ public class MarketDataAdapterTest {
 
     @Test
     void shouldDispatchOrderModify() {
-        OrderModifyDto dto = new OrderModifyDto();
-        dto.instrumentId(INSTRUMENT_ID);
-        dto.sequenceNumber(SEQUENCE_NUMBER);
-        dto.orderId(ORDER_ID);
-        dto.quantity(QUANTITY);
-        int length = new SbeOrderModifyMessageEncoder().encode(dto, buffer, 0);
+        int length = encodeOrderModify();
 
         adapter.onMessage(buffer, 0, length);
 
@@ -76,11 +63,7 @@ public class MarketDataAdapterTest {
 
     @Test
     void shouldDispatchOrderDelete() {
-        OrderDeleteDto dto = new OrderDeleteDto();
-        dto.instrumentId(INSTRUMENT_ID);
-        dto.sequenceNumber(SEQUENCE_NUMBER);
-        dto.orderId(ORDER_ID);
-        int length = new SbeOrderDeleteMessageEncoder().encode(dto, buffer, 0);
+        int length = encodeOrderDelete();
 
         adapter.onMessage(buffer, 0, length);
 
@@ -90,11 +73,7 @@ public class MarketDataAdapterTest {
 
     @Test
     void shouldDispatchSnapshotStart() {
-        SnapshotStartDto dto = new SnapshotStartDto();
-        dto.instrumentId(INSTRUMENT_ID);
-        dto.sequenceNumber(SEQUENCE_NUMBER);
-        dto.expectedOrderCount(EXPECTED_ORDER_COUNT);
-        int length = new SbeSnapshotStartMessageEncoder().encode(dto, buffer, 0);
+        int length = encodeSnapshotStart();
 
         adapter.onMessage(buffer, 0, length);
 
@@ -114,10 +93,7 @@ public class MarketDataAdapterTest {
 
     @Test
     void shouldDispatchSnapshotEnd() {
-        SnapshotEndDto dto = new SnapshotEndDto();
-        dto.instrumentId(INSTRUMENT_ID);
-        dto.sequenceNumber(SEQUENCE_NUMBER);
-        int length = new SbeSnapshotEndMessageEncoder().encode(dto, buffer, 0);
+        int length = encodeSnapshotEnd();
 
         adapter.onMessage(buffer, 0, length);
 
@@ -223,23 +199,55 @@ public class MarketDataAdapterTest {
     }
 
     private int encodeOrderAdd(int offset, Side side) {
-        OrderAddDto dto = new OrderAddDto();
-        dto.instrumentId(INSTRUMENT_ID);
-        dto.sequenceNumber(SEQUENCE_NUMBER);
-        dto.orderId(ORDER_ID);
-        dto.side(side);
-        dto.price(PRICE);
-        dto.quantity(QUANTITY);
-        return new SbeOrderAddMessageEncoder().encode(dto, buffer, offset);
+        new OrderAddEncoder().wrapAndApplyHeader(buffer, offset, new MessageHeaderEncoder())
+                .instrumentId(INSTRUMENT_ID)
+                .sequenceNumber(SEQUENCE_NUMBER)
+                .orderId(ORDER_ID)
+                .side(side)
+                .price(PRICE)
+                .quantity(QUANTITY);
+        return MessageHeaderEncoder.ENCODED_LENGTH + OrderAddEncoder.BLOCK_LENGTH;
+    }
+
+    private int encodeOrderModify() {
+        new OrderModifyEncoder().wrapAndApplyHeader(buffer, 0, new MessageHeaderEncoder())
+                .instrumentId(INSTRUMENT_ID)
+                .sequenceNumber(SEQUENCE_NUMBER)
+                .orderId(ORDER_ID)
+                .quantity(QUANTITY);
+        return MessageHeaderEncoder.ENCODED_LENGTH + OrderModifyEncoder.BLOCK_LENGTH;
+    }
+
+    private int encodeOrderDelete() {
+        new OrderDeleteEncoder().wrapAndApplyHeader(buffer, 0, new MessageHeaderEncoder())
+                .instrumentId(INSTRUMENT_ID)
+                .sequenceNumber(SEQUENCE_NUMBER)
+                .orderId(ORDER_ID);
+        return MessageHeaderEncoder.ENCODED_LENGTH + OrderDeleteEncoder.BLOCK_LENGTH;
+    }
+
+    private int encodeSnapshotStart() {
+        new SnapshotStartEncoder().wrapAndApplyHeader(buffer, 0, new MessageHeaderEncoder())
+                .instrumentId(INSTRUMENT_ID)
+                .sequenceNumber(SEQUENCE_NUMBER)
+                .expectedOrderCount(EXPECTED_ORDER_COUNT);
+        return MessageHeaderEncoder.ENCODED_LENGTH + SnapshotStartEncoder.BLOCK_LENGTH;
     }
 
     private int encodeSnapshotOrder(int offset, Side side) {
-        SnapshotOrderDto dto = new SnapshotOrderDto();
-        dto.instrumentId(INSTRUMENT_ID);
-        dto.orderId(ORDER_ID);
-        dto.side(side);
-        dto.price(PRICE);
-        dto.quantity(QUANTITY);
-        return new SbeSnapshotOrderMessageEncoder().encode(dto, buffer, offset);
+        new SnapshotOrderEncoder().wrapAndApplyHeader(buffer, offset, new MessageHeaderEncoder())
+                .instrumentId(INSTRUMENT_ID)
+                .orderId(ORDER_ID)
+                .side(side)
+                .price(PRICE)
+                .quantity(QUANTITY);
+        return MessageHeaderEncoder.ENCODED_LENGTH + SnapshotOrderEncoder.BLOCK_LENGTH;
+    }
+
+    private int encodeSnapshotEnd() {
+        new SnapshotEndEncoder().wrapAndApplyHeader(buffer, 0, new MessageHeaderEncoder())
+                .instrumentId(INSTRUMENT_ID)
+                .sequenceNumber(SEQUENCE_NUMBER);
+        return MessageHeaderEncoder.ENCODED_LENGTH + SnapshotEndEncoder.BLOCK_LENGTH;
     }
 }
