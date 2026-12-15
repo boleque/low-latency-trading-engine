@@ -5,3 +5,6 @@ trading-engine:
     fragment-limit: 10
     idle-strategy: backoff
     embedded-media-driver: true
+  order-book:
+    order-capacity: 10000
+    price-level-capacity: 1000

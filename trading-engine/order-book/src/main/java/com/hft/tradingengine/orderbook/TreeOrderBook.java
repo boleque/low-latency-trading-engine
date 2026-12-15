@@ -1,5 +1,6 @@
 package com.hft.tradingengine.orderbook;
 
+import java.util.ArrayDeque;
 import java.util.Comparator;
 import java.util.NavigableMap;
 import java.util.NoSuchElementException;
@@ -16,6 +17,19 @@ public final class TreeOrderBook implements OrderBook {
     private final NavigableMap<Long, PriceLevel> asksPriceLevelsMap = new TreeMap<>();
 
     private final Long2ObjectHashMap<Order> ordersById = new Long2ObjectHashMap<>();
+
+    private final ArrayDeque<Order> freeOrders = new ArrayDeque<>();
+
+    private final ArrayDeque<PriceLevel> freePriceLevels = new ArrayDeque<>();
+
+    public TreeOrderBook(int orderCapacity, int priceLevelCapacity) {
+        for (int i = 0; i < orderCapacity; i++) {
+            freeOrders.push(new Order());
+        }
+        for (int i = 0; i < priceLevelCapacity; i++) {
+            freePriceLevels.push(new PriceLevel());
+        }
+    }
 
     @Override
     public long getBestBid() {
@@ -65,14 +79,13 @@ public final class TreeOrderBook implements OrderBook {
 
         PriceLevel priceLevel = priceLevels.get(price);
         if (priceLevel == null) {
-            priceLevel = new PriceLevel(price, quantity, 1);
+            priceLevel = acquirePriceLevel(price);
             priceLevels.put(price, priceLevel);
-        } else {
-            priceLevel.quantity += quantity;
-            priceLevel.orderCount++;
         }
+        priceLevel.quantity += quantity;
+        priceLevel.orderCount++;
 
-        ordersById.put(orderId, new Order(orderId, side, priceLevel, quantity));
+        ordersById.put(orderId, acquireOrder().init(orderId, side, priceLevel, quantity));
         return OperationResult.APPLIED;
     }
 
@@ -102,11 +115,23 @@ public final class TreeOrderBook implements OrderBook {
         PriceLevel priceLevel = order.level;
         if (priceLevel.orderCount == 1) {
             getPriceLevels(order.getSide()).remove(priceLevel.price);
+            freePriceLevels.push(priceLevel);
         } else {
             priceLevel.quantity -= order.quantity;
             priceLevel.orderCount--;
         }
+        freeOrders.push(order);
         return OperationResult.APPLIED;
+    }
+
+    private Order acquireOrder() {
+        Order order = freeOrders.poll();
+        return order != null ? order : new Order();
+    }
+
+    private PriceLevel acquirePriceLevel(long price) {
+        PriceLevel priceLevel = freePriceLevels.poll();
+        return (priceLevel != null ? priceLevel : new PriceLevel()).init(price);
     }
 
     private Order requireOrder(long orderId) {

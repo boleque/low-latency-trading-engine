@@ -18,7 +18,7 @@ public class TreeOrderBookTest {
     private static final long PRICE = 1000L;
     private static final long QUANTITY = 20L;
 
-    private final OrderBook orderBook = new TreeOrderBook();
+    private final OrderBook orderBook = new TreeOrderBook(16, 16);
 
     @Test
     void shouldReturnZeroBestPricesForEmptyBook() {
@@ -177,6 +177,26 @@ public class TreeOrderBookTest {
                 () -> assertThrows(NoSuchElementException.class, () -> orderBook.getPriceLevel(PRICE, side)),
                 () -> assertEquals(NULL_PRICE, orderBook.getBestBid()),
                 () -> assertEquals(NULL_PRICE, orderBook.getBestAsk())
+        );
+    }
+
+    @Test
+    void shouldWorkWithoutPreallocatedObjects() {
+        OrderBook emptyPoolsOrderBook = new TreeOrderBook(0, 0);
+
+        assertEquals(OperationResult.APPLIED, emptyPoolsOrderBook.addOrder(ORDER_ID, PRICE, QUANTITY, Side.BID));
+        assertEquals(OperationResult.APPLIED, emptyPoolsOrderBook.deleteOrder(ORDER_ID));
+        assertEquals(OperationResult.APPLIED, emptyPoolsOrderBook.addOrder(ORDER_ID + 1, PRICE + 1, QUANTITY + 1, Side.ASK));
+
+        assertAll(
+                () -> assertEquals(1L, emptyPoolsOrderBook.getTotalOrderCount()),
+                () -> assertEquals(PRICE + 1, emptyPoolsOrderBook.getOrder(ORDER_ID + 1).getPrice()),
+                () -> assertEquals(QUANTITY + 1, emptyPoolsOrderBook.getOrder(ORDER_ID + 1).getQuantity()),
+                () -> assertEquals(Side.ASK, emptyPoolsOrderBook.getOrder(ORDER_ID + 1).getSide()),
+                () -> assertEquals(QUANTITY + 1, emptyPoolsOrderBook.getPriceLevel(PRICE + 1, Side.ASK).getQuantity()),
+                () -> assertEquals(1, emptyPoolsOrderBook.getPriceLevel(PRICE + 1, Side.ASK).getOrderCount()),
+                () -> assertEquals(NULL_PRICE, emptyPoolsOrderBook.getBestBid()),
+                () -> assertEquals(PRICE + 1, emptyPoolsOrderBook.getBestAsk())
         );
     }
 }

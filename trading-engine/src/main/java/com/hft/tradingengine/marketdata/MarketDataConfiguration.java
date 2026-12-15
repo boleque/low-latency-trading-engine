@@ -17,7 +17,7 @@ import com.hft.tradingengine.orderbookmanager.OrderBookManager;
 import com.hft.transport.aeron.AeronMessageReceiver;
 
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(MarketDataProperties.class)
+@EnableConfigurationProperties({MarketDataProperties.class, OrderBookProperties.class})
 public class MarketDataConfiguration {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(MarketDataConfiguration.class);
@@ -28,8 +28,10 @@ public class MarketDataConfiguration {
     }
 
     @Bean
-    public OrderBookManager orderBookManager() {
-        return new DefaultOrderBookManager(TreeOrderBook::new, new Long2ObjectHashMap<>());
+    public OrderBookManager orderBookManager(OrderBookProperties properties) {
+        return new DefaultOrderBookManager(
+                () -> new TreeOrderBook(properties.orderCapacity(), properties.priceLevelCapacity()),
+                new Long2ObjectHashMap<>());
     }
 
     @Bean

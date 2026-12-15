@@ -45,7 +45,7 @@ public class DefaultOrderBookManagerTest {
     void setUp() {
         contextsByInstrumentId = new Long2ObjectHashMap<>();
         orderBookManager = new DefaultOrderBookManager(
-                TreeOrderBook::new, contextsByInstrumentId);
+                () -> new TreeOrderBook(16, 16), contextsByInstrumentId);
     }
 
     @Test
@@ -313,7 +313,7 @@ public class DefaultOrderBookManagerTest {
     @EnumSource(Operation.class)
     void shouldIgnoreEventsForEmptyState(Operation operation) {
         OrderBookContext context = OrderBookContext.builder()
-                .orderBook(new TreeOrderBook())
+                .orderBook(new TreeOrderBook(16, 16))
                 .state(OrderBookState.EMPTY)
                 .lastSequenceNumber(SEQUENCE_NUMBER)
                 .build();

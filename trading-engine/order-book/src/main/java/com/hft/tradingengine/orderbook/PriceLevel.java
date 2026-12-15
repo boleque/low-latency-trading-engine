@@ -1,14 +1,15 @@
 package com.hft.tradingengine.orderbook;
 
 public final class PriceLevel {
-    final long price;
+    long price;
     long quantity;
     int orderCount;
 
-    PriceLevel(long price, long quantity, int orderCount) {
+    PriceLevel init(long price) {
         this.price = price;
-        this.quantity = quantity;
-        this.orderCount = orderCount;
+        this.quantity = 0;
+        this.orderCount = 0;
+        return this;
     }
 
     public long getPrice() {
