@@ -1,27 +1,22 @@
-# HFT Platform
+# Low Latency Trading Engine
 
-Модульная Java-платформа для высокочастотной торговли.
+A modular Java platform for low-latency trading. The trading engine currently receives market data over Aeron and maintains per-instrument order books.
 
-## Структура
+## Structure
 
-- `common` — общие типы, утилиты и базовые контракты.
-- `protocol` — форматы и кодеки обмена сообщениями.
-- `trading-engine` — торговая логика и обработка ордеров.
-- `gateway-in` — входящий шлюз рыночных данных и заявок.
-- `gateway-out` — исходящий шлюз к внешним площадкам.
-- `exchange-simulator` — симулятор биржи для разработки и тестов.
-- `trading-monitor` — мониторинг состояния торговой системы.
-- `benchmarks` — JMH-бенчмарки критических участков.
-- `load-tests/jmeter` — сценарии нагрузочного тестирования.
-- `deployment` — Docker- и Helm-артефакты.
-- `docs` — архитектура, ADR и результаты бенчмарков.
+- `market-data-protocol` — SBE schema for market data messages, `MarketDataPublisher` (encoding) and `MarketDataAdapter` (decoding and dispatch to `MarketDataListener`).
+- `transport/transport-api` — transport contracts: `MessageReceiver`, `MessageHandler`, `MessageSender`, `MessageEncoder`.
+- `transport/transport-aeron` — Aeron implementation of the transport contracts.
+- `trading-engine/order-book` — order book: `OnHeapOrderBook` with pooled orders and price levels kept in sorted arrays.
+- `trading-engine/order-book-manager` — per-instrument order books, snapshot and incremental synchronization, sequence number checks.
+- `trading-engine` — Spring Boot application: Aeron subscription, `MarketDataAgent` and `OrderBookUpdater` applying market data to the order books.
 
-## Сборка
+## Build
 
-Требуется JDK 21 и Maven 3.9+.
+Requires JDK 21 and Maven 3.9+.
 
 ```bash
 mvn verify
 ```
 
-Корневой `pom.xml` собирает все Java-модули в порядке их зависимостей.
+The root `pom.xml` builds all Java modules in dependency order.

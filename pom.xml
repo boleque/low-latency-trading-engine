@@ -5,11 +5,11 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>com.hft</groupId>
-    <artifactId>hft-platform</artifactId>
+    <artifactId>low-latency-trading-engine</artifactId>
     <version>0.1.0-SNAPSHOT</version>
     <packaging>pom</packaging>
 
-    <name>HFT Platform</name>
+    <name>Low Latency Trading Engine</name>
     <description>Модульная платформа для высокочастотной торговли</description>
 
     <modules>
