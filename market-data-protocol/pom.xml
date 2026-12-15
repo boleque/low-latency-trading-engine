@@ -20,6 +20,11 @@
 
     <dependencies>
         <dependency>
+            <groupId>com.hft</groupId>
+            <artifactId>transport-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
             <groupId>org.agrona</groupId>
             <artifactId>agrona</artifactId>
             <version>${agrona.version}</version>
@@ -52,6 +57,7 @@
                                 <argument>--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED</argument>
                                 <argument>-Dsbe.output.dir=${project.build.directory}/generated-sources/sbe</argument>
                                 <argument>-Dsbe.target.language=Java</argument>
+                                <argument>-Dsbe.java.generate.dtos=true</argument>
                                 <argument>-Dsbe.validation.stop.on.error=true</argument>
                                 <argument>-Dsbe.validation.warnings.fatal=true</argument>
                                 <argument>-classpath</argument>
