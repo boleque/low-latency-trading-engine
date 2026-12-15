@@ -68,7 +68,7 @@ final class PriceLevels {
         int low = 0;
         int high = linearEnd - 1;
         while (low <= high) {
-            int mid = (low + high) >>> 1;
+            int mid = low + (high - low) / 2;
             long midPrice = prices[mid];
             if (midPrice == price) {
                 return mid;
