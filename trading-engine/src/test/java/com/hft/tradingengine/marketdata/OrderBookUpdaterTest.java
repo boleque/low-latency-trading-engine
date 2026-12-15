@@ -1,0 +1,188 @@
+package com.hft.tradingengine.marketdata;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.NoSuchElementException;
+
+import org.junit.jupiter.api.Test;
+
+import com.hft.marketdataprotocol.sbe.Side;
+import com.hft.tradingengine.orderbookmanager.OrderBookManager;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+public class OrderBookUpdaterTest {
+
+    private static final long INSTRUMENT_ID = 7L;
+    private static final long SEQUENCE_NUMBER = 100L;
+    private static final long ORDER_ID = 42L;
+    private static final long PRICE = 1_050L;
+    private static final long QUANTITY = 25L;
+    private static final long EXPECTED_ORDER_COUNT = 3L;
+
+    private final RecordingOrderBookManager manager = new RecordingOrderBookManager();
+    private final List<Throwable> errors = new ArrayList<>();
+    private final OrderBookUpdater updater = new OrderBookUpdater(manager, errors::add);
+
+    @Test
+    void shouldForwardOrderAddWithBidSide() {
+        updater.onOrderAdd(INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID, Side.BID, PRICE, QUANTITY);
+
+        assertEquals(List.of(List.of("addOrder", INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID, PRICE, QUANTITY,
+                com.hft.tradingengine.orderbook.model.Side.BID)), manager.calls);
+        assertTrue(errors.isEmpty());
+    }
+
+    @Test
+    void shouldForwardOrderAddWithAskSide() {
+        updater.onOrderAdd(INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID, Side.ASK, PRICE, QUANTITY);
+
+        assertEquals(List.of(List.of("addOrder", INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID, PRICE, QUANTITY,
+                com.hft.tradingengine.orderbook.model.Side.ASK)), manager.calls);
+        assertTrue(errors.isEmpty());
+    }
+
+    @Test
+    void shouldForwardOrderModify() {
+        updater.onOrderModify(INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID, QUANTITY);
+
+        assertEquals(List.of(List.of("modifyOrder", INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID, QUANTITY)),
+                manager.calls);
+        assertTrue(errors.isEmpty());
+    }
+
+    @Test
+    void shouldForwardOrderDelete() {
+        updater.onOrderDelete(INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID);
+
+        assertEquals(List.of(List.of("deleteOrder", INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID)), manager.calls);
+        assertTrue(errors.isEmpty());
+    }
+
+    @Test
+    void shouldForwardSnapshotStart() {
+        updater.onSnapshotStart(INSTRUMENT_ID, SEQUENCE_NUMBER, EXPECTED_ORDER_COUNT);
+
+        assertEquals(List.of(List.of("startSnapshotSync", INSTRUMENT_ID, SEQUENCE_NUMBER, EXPECTED_ORDER_COUNT)),
+                manager.calls);
+        assertTrue(errors.isEmpty());
+    }
+
+    @Test
+    void shouldForwardSnapshotOrder() {
+        updater.onSnapshotOrder(INSTRUMENT_ID, ORDER_ID, Side.ASK, PRICE, QUANTITY);
+
+        assertEquals(List.of(List.of("addSnapshot", INSTRUMENT_ID, ORDER_ID, PRICE, QUANTITY,
+                com.hft.tradingengine.orderbook.model.Side.ASK)), manager.calls);
+        assertTrue(errors.isEmpty());
+    }
+
+    @Test
+    void shouldForwardSnapshotEnd() {
+        updater.onSnapshotEnd(INSTRUMENT_ID, SEQUENCE_NUMBER);
+
+        assertEquals(List.of(List.of("endSnapshotSync", INSTRUMENT_ID)), manager.calls);
+        assertTrue(errors.isEmpty());
+    }
+
+    @Test
+    void shouldReportManagerExceptionInsteadOfThrowing() {
+        RuntimeException failure = new NoSuchElementException("missing order");
+        manager.failure = failure;
+
+        updater.onOrderAdd(INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID, Side.BID, PRICE, QUANTITY);
+        updater.onOrderModify(INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID, QUANTITY);
+        updater.onOrderDelete(INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID);
+        updater.onSnapshotStart(INSTRUMENT_ID, SEQUENCE_NUMBER, EXPECTED_ORDER_COUNT);
+        updater.onSnapshotOrder(INSTRUMENT_ID, ORDER_ID, Side.ASK, PRICE, QUANTITY);
+        updater.onSnapshotEnd(INSTRUMENT_ID, SEQUENCE_NUMBER);
+
+        assertEquals(6, errors.size());
+        errors.forEach(error -> assertSame(failure, error));
+    }
+
+    @Test
+    void shouldReportNullSideWithoutCallingManager() {
+        updater.onOrderAdd(INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID, Side.NULL_VAL, PRICE, QUANTITY);
+        updater.onSnapshotOrder(INSTRUMENT_ID, ORDER_ID, Side.NULL_VAL, PRICE, QUANTITY);
+
+        assertTrue(manager.calls.isEmpty());
+        assertEquals(2, errors.size());
+        errors.forEach(error -> assertInstanceOf(IllegalArgumentException.class, error));
+    }
+
+    @Test
+    void shouldReportUnknownMessage() {
+        updater.onUnknown(2, 99);
+
+        assertTrue(manager.calls.isEmpty());
+        assertEquals(1, errors.size());
+        assertEquals("Unknown market data message: schemaId=2, templateId=99", errors.get(0).getMessage());
+    }
+
+    @Test
+    void shouldReportMalformedMessage() {
+        updater.onMalformed(1, 5);
+
+        assertTrue(manager.calls.isEmpty());
+        assertEquals(1, errors.size());
+        assertEquals("Malformed market data message: templateId=1, length=5", errors.get(0).getMessage());
+    }
+
+    @Test
+    void shouldRejectNullArguments() {
+        assertThrows(NullPointerException.class, () -> new OrderBookUpdater(null, errors::add));
+        assertThrows(NullPointerException.class, () -> new OrderBookUpdater(manager, null));
+    }
+
+    private static final class RecordingOrderBookManager implements OrderBookManager {
+
+        private final List<List<Object>> calls = new ArrayList<>();
+        private RuntimeException failure;
+
+        @Override
+        public void startSnapshotSync(long instrumentId, long sequenceNumber, long expectedOrderCount) {
+            record(List.of("startSnapshotSync", instrumentId, sequenceNumber, expectedOrderCount));
+        }
+
+        @Override
+        public void addSnapshot(
+                long instrumentId, long orderId, long price, long quantity,
+                com.hft.tradingengine.orderbook.model.Side side) {
+            record(List.of("addSnapshot", instrumentId, orderId, price, quantity, side));
+        }
+
+        @Override
+        public void endSnapshotSync(long instrumentId) {
+            record(List.of("endSnapshotSync", instrumentId));
+        }
+
+        @Override
+        public void addOrder(
+                long instrumentId, long sequenceNumber, long orderId, long price, long quantity,
+                com.hft.tradingengine.orderbook.model.Side side) {
+            record(List.of("addOrder", instrumentId, sequenceNumber, orderId, price, quantity, side));
+        }
+
+        @Override
+        public void modifyOrder(long instrumentId, long sequenceNumber, long orderId, long newQuantity) {
+            record(List.of("modifyOrder", instrumentId, sequenceNumber, orderId, newQuantity));
+        }
+
+        @Override
+        public void deleteOrder(long instrumentId, long sequenceNumber, long orderId) {
+            record(List.of("deleteOrder", instrumentId, sequenceNumber, orderId));
+        }
+
+        private void record(List<Object> call) {
+            if (failure != null) {
+                throw failure;
+            }
+            calls.add(call);
+        }
+    }
+}
