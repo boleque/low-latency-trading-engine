@@ -17,6 +17,7 @@
         <module>transport</module>
         <module>trading-engine/order-book</module>
         <module>trading-engine/order-book-manager</module>
+        <module>trading-engine/strategy</module>
         <module>trading-engine</module>
     </modules>
 
