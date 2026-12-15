@@ -8,3 +8,4 @@ trading-engine:
   order-book:
     order-capacity: 10000
     price-level-capacity: 1000
+    linear-search-levels: 8

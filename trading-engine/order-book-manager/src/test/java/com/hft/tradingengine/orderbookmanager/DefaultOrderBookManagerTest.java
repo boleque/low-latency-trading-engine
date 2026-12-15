@@ -45,7 +45,7 @@ public class DefaultOrderBookManagerTest {
     void setUp() {
         contextsByInstrumentId = new Long2ObjectHashMap<>();
         orderBookManager = new DefaultOrderBookManager(
-                () -> new OnHeapOrderBook(16, 16), contextsByInstrumentId);
+                () -> new OnHeapOrderBook(16, 16, 8), contextsByInstrumentId);
     }
 
     @Test
@@ -313,7 +313,7 @@ public class DefaultOrderBookManagerTest {
     @EnumSource(Operation.class)
     void shouldIgnoreEventsForEmptyState(Operation operation) {
         OrderBookContext context = OrderBookContext.builder()
-                .orderBook(new OnHeapOrderBook(16, 16))
+                .orderBook(new OnHeapOrderBook(16, 16, 8))
                 .state(OrderBookState.EMPTY)
                 .lastSequenceNumber(SEQUENCE_NUMBER)
                 .build();

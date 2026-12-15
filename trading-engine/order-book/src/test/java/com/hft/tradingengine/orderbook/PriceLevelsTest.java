@@ -14,6 +14,8 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 
 public class PriceLevelsTest {
 
+    private static final int LINEAR_SEARCH_LEVELS = 8;
+
     private static final long[] SHUFFLED_PRICES = {
             70, 10, 200, 130, 40, 160, 100, 20, 190, 50, 150, 80, 30, 180, 120, 60, 170, 90, 140, 110
     };
@@ -21,7 +23,7 @@ public class PriceLevelsTest {
     @ParameterizedTest
     @EnumSource(Side.class)
     void shouldHaveNoLevelsWhenEmpty(Side side) {
-        PriceLevels priceLevels = new PriceLevels(side, 4);
+        PriceLevels priceLevels = new PriceLevels(side, 4, LINEAR_SEARCH_LEVELS);
 
         assertAll(
                 () -> assertEquals(NULL_PRICE, priceLevels.bestPrice()),
@@ -44,7 +46,7 @@ public class PriceLevelsTest {
     @ParameterizedTest
     @EnumSource(Side.class)
     void shouldFindEveryInsertedLevel(Side side) {
-        PriceLevels priceLevels = new PriceLevels(side, 4);
+        PriceLevels priceLevels = new PriceLevels(side, 4, LINEAR_SEARCH_LEVELS);
         List<PriceLevel> inserted = new ArrayList<>();
         for (long price : SHUFFLED_PRICES) {
             PriceLevel level = new PriceLevel().init(price);
@@ -96,7 +98,7 @@ public class PriceLevelsTest {
     }
 
     private static PriceLevels filled(Side side, int initialCapacity) {
-        PriceLevels priceLevels = new PriceLevels(side, initialCapacity);
+        PriceLevels priceLevels = new PriceLevels(side, initialCapacity, LINEAR_SEARCH_LEVELS);
         for (long price : SHUFFLED_PRICES) {
             priceLevels.insert(new PriceLevel().init(price));
         }

@@ -30,7 +30,8 @@ public class MarketDataConfiguration {
     @Bean
     public OrderBookManager orderBookManager(OrderBookProperties properties) {
         return new DefaultOrderBookManager(
-                () -> new OnHeapOrderBook(properties.orderCapacity(), properties.priceLevelCapacity()),
+                () -> new OnHeapOrderBook(
+                        properties.orderCapacity(), properties.priceLevelCapacity(), properties.linearSearchLevels()),
                 new Long2ObjectHashMap<>());
     }
 

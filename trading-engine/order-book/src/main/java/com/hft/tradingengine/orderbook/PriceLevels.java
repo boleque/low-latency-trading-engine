@@ -5,9 +5,9 @@ import java.util.function.Consumer;
 
 final class PriceLevels {
 
-    private static final int LINEAR_SEARCH_LEVELS = 8;
-
     private final Side side;
+
+    private final int linearSearchLevels;
 
     private long[] prices;
 
@@ -15,8 +15,9 @@ final class PriceLevels {
 
     private int size;
 
-    PriceLevels(Side side, int initialCapacity) {
+    PriceLevels(Side side, int initialCapacity, int linearSearchLevels) {
         this.side = side;
+        this.linearSearchLevels = linearSearchLevels;
         this.prices = new long[initialCapacity];
         this.levels = new PriceLevel[initialCapacity];
     }
@@ -56,7 +57,7 @@ final class PriceLevels {
     }
 
     private int indexOf(long price) {
-        int linearEnd = Math.max(size - LINEAR_SEARCH_LEVELS, 0);
+        int linearEnd = Math.max(size - linearSearchLevels, 0);
         int i = size - 1;
         while (i >= linearEnd && isWorse(price, prices[i])) {
             i--;

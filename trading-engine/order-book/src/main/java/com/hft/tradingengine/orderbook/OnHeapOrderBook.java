@@ -19,9 +19,9 @@ public final class OnHeapOrderBook implements OrderBook {
 
     private final ArrayDeque<PriceLevel> freePriceLevels = new ArrayDeque<>();
 
-    public OnHeapOrderBook(int orderCapacity, int priceLevelCapacity) {
-        bids = new PriceLevels(Side.BID, priceLevelCapacity);
-        asks = new PriceLevels(Side.ASK, priceLevelCapacity);
+    public OnHeapOrderBook(int orderCapacity, int priceLevelCapacity, int linearSearchLevels) {
+        bids = new PriceLevels(Side.BID, priceLevelCapacity, linearSearchLevels);
+        asks = new PriceLevels(Side.ASK, priceLevelCapacity, linearSearchLevels);
         for (int i = 0; i < orderCapacity; i++) {
             freeOrders.push(new Order());
         }
