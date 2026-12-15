@@ -1,9 +1,7 @@
 package com.hft.transport.api;
 
-import org.agrona.DirectBuffer;
-
-public interface MessageSender extends AutoCloseable {
-    long send(DirectBuffer buffer, int offset, int length);
+public interface MessageSender<T> extends AutoCloseable {
+    long send(T message);
 
     @Override
     void close();

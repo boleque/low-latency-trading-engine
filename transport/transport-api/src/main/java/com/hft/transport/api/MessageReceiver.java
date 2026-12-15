@@ -1,7 +1,7 @@
 package com.hft.transport.api;
 
-public interface MessageReceiver extends AutoCloseable {
-    int poll(MessageHandler handler, int messageLimit);
+public interface MessageReceiver<T> extends AutoCloseable {
+    int poll(MessageHandler<T> handler, int messageLimit);
 
     @Override
     void close();
