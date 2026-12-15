@@ -137,6 +137,9 @@ public final class TreeOrderBook implements OrderBook {
         }
     }
 
+    /**
+     * Internal order record with a direct reference to its price level.
+     */
     private static final class OrderEntry {
         private final long orderId;
         private final Side side;
