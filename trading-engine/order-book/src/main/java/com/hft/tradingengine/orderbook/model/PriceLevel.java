@@ -11,4 +11,7 @@ public class PriceLevel {
 
     @Setter
     private long quantity;
+
+    @Setter
+    private int orderCount;
 }

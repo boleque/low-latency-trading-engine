@@ -45,6 +45,7 @@ public class TreeOrderBookTest extends OrderBookContractTest {
                 () -> assertEquals(PRICE, addedOrder.getPrice()),
                 () -> assertEquals(QUANTITY, addedOrder.getQuantity()),
                 () -> assertEquals(side, addedOrder.getSide()),
+                () -> assertEquals(1, orderBook.getPriceLevel(PRICE, side).getOrderCount()),
                 () -> assertEquals(side == Side.BID ? PRICE : 0L, orderBook.getBestBid()),
                 () -> assertEquals(side == Side.ASK ? PRICE : 0L, orderBook.getBestAsk())
         );
@@ -152,7 +153,10 @@ public class TreeOrderBookTest extends OrderBookContractTest {
         orderBook.addOrder(ORDER_ID, PRICE, QUANTITY, side);
         orderBook.addOrder(secondOrderId, PRICE, secondQuantity, side);
 
-        assertEquals(QUANTITY + secondQuantity, orderBook.getPriceLevel(PRICE, side).getQuantity());
+        assertAll(
+                () -> assertEquals(QUANTITY + secondQuantity, orderBook.getPriceLevel(PRICE, side).getQuantity()),
+                () -> assertEquals(2, orderBook.getPriceLevel(PRICE, side).getOrderCount())
+        );
 
         orderBook.modifyOrder(ORDER_ID, newQuantity);
 
@@ -160,7 +164,8 @@ public class TreeOrderBookTest extends OrderBookContractTest {
                 () -> assertEquals(newQuantity, orderBook.getOrder(ORDER_ID).getQuantity()),
                 () -> assertEquals(secondQuantity, orderBook.getOrder(secondOrderId).getQuantity()),
                 () -> assertEquals(newQuantity + secondQuantity,
-                        orderBook.getPriceLevel(PRICE, side).getQuantity())
+                        orderBook.getPriceLevel(PRICE, side).getQuantity()),
+                () -> assertEquals(2, orderBook.getPriceLevel(PRICE, side).getOrderCount())
         );
     }
 
@@ -178,6 +183,7 @@ public class TreeOrderBookTest extends OrderBookContractTest {
                 () -> assertThrows(NoSuchElementException.class, () -> orderBook.getOrder(ORDER_ID)),
                 () -> assertEquals(secondQuantity, orderBook.getOrder(secondOrderId).getQuantity()),
                 () -> assertEquals(secondQuantity, orderBook.getPriceLevel(PRICE, side).getQuantity()),
+                () -> assertEquals(1, orderBook.getPriceLevel(PRICE, side).getOrderCount()),
                 () -> assertEquals(side == Side.BID ? PRICE : 0L, orderBook.getBestBid()),
                 () -> assertEquals(side == Side.ASK ? PRICE : 0L, orderBook.getBestAsk())
         );

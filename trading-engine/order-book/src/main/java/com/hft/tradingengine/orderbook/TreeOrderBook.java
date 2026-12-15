@@ -44,7 +44,7 @@ public final class TreeOrderBook implements OrderBook {
             throw new NoSuchElementException("Price level for price " + price + " does not exist.");
         }
 
-        return new PriceLevel(priceLevel.getPrice(), priceLevel.getQuantity());
+        return new PriceLevel(priceLevel.getPrice(), priceLevel.getQuantity(), priceLevel.getOrderCount());
     }
 
     @Override
@@ -71,9 +71,10 @@ public final class TreeOrderBook implements OrderBook {
 
         PriceLevel priceLevel = priceLevels.get(price);
         if (priceLevel == null) {
-            priceLevels.put(price, new PriceLevel(price, quantity));
+            priceLevels.put(price, new PriceLevel(price, quantity, 1));
         } else {
             priceLevel.setQuantity(priceLevel.getQuantity() + quantity);
+            priceLevel.setOrderCount(priceLevel.getOrderCount() + 1);
         }
 
         ordersById.put(orderId, new Order(orderId, price, side, quantity));
@@ -99,11 +100,12 @@ public final class TreeOrderBook implements OrderBook {
         PriceLevel priceLevel = requirePriceLevelForOrder(order);
 
         NavigableMap<Long, PriceLevel> priceLevels = getPriceLevels(order.getSide());
-        long newQuantity = priceLevel.getQuantity() - order.getQuantity();
-        if (newQuantity <= 0) {
+        int remainingOrders = priceLevel.getOrderCount() - 1;
+        if (remainingOrders == 0) {
             priceLevels.remove(order.getPrice());
         } else {
-            priceLevel.setQuantity(newQuantity);
+            priceLevel.setQuantity(priceLevel.getQuantity() - order.getQuantity());
+            priceLevel.setOrderCount(remainingOrders);
         }
         ordersById.remove(orderId);
     }
