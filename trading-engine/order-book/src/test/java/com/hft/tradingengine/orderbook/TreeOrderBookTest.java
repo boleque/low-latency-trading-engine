@@ -10,6 +10,7 @@ import com.hft.tradingengine.orderbook.model.Order;
 import com.hft.tradingengine.orderbook.model.PriceLevel;
 import com.hft.tradingengine.orderbook.model.Side;
 
+import static com.hft.tradingengine.orderbook.OrderBookView.NULL_PRICE;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -29,8 +30,8 @@ public class TreeOrderBookTest extends OrderBookContractTest {
     @Test
     void shouldReturnZeroBestPricesForEmptyBook() {
         assertAll(
-                () -> assertEquals(0L, orderBook.getBestBid()),
-                () -> assertEquals(0L, orderBook.getBestAsk())
+                () -> assertEquals(NULL_PRICE, orderBook.getBestBid()),
+                () -> assertEquals(NULL_PRICE, orderBook.getBestAsk())
         );
     }
 
@@ -46,8 +47,8 @@ public class TreeOrderBookTest extends OrderBookContractTest {
                 () -> assertEquals(QUANTITY, addedOrder.getQuantity()),
                 () -> assertEquals(side, addedOrder.getSide()),
                 () -> assertEquals(1, orderBook.getPriceLevel(PRICE, side).getOrderCount()),
-                () -> assertEquals(side == Side.BID ? PRICE : 0L, orderBook.getBestBid()),
-                () -> assertEquals(side == Side.ASK ? PRICE : 0L, orderBook.getBestAsk())
+                () -> assertEquals(side == Side.BID ? PRICE : NULL_PRICE, orderBook.getBestBid()),
+                () -> assertEquals(side == Side.ASK ? PRICE : NULL_PRICE, orderBook.getBestAsk())
         );
     }
 
@@ -104,8 +105,8 @@ public class TreeOrderBookTest extends OrderBookContractTest {
 
         assertAll(
                 () -> assertThrows(NoSuchElementException.class, () -> orderBook.getOrder(ORDER_ID)),
-                () -> assertEquals(0L, orderBook.getBestBid()),
-                () -> assertEquals(0L, orderBook.getBestAsk())
+                () -> assertEquals(NULL_PRICE, orderBook.getBestBid()),
+                () -> assertEquals(NULL_PRICE, orderBook.getBestAsk())
         );
     }
 
@@ -184,8 +185,8 @@ public class TreeOrderBookTest extends OrderBookContractTest {
                 () -> assertEquals(secondQuantity, orderBook.getOrder(secondOrderId).getQuantity()),
                 () -> assertEquals(secondQuantity, orderBook.getPriceLevel(PRICE, side).getQuantity()),
                 () -> assertEquals(1, orderBook.getPriceLevel(PRICE, side).getOrderCount()),
-                () -> assertEquals(side == Side.BID ? PRICE : 0L, orderBook.getBestBid()),
-                () -> assertEquals(side == Side.ASK ? PRICE : 0L, orderBook.getBestAsk())
+                () -> assertEquals(side == Side.BID ? PRICE : NULL_PRICE, orderBook.getBestBid()),
+                () -> assertEquals(side == Side.ASK ? PRICE : NULL_PRICE, orderBook.getBestAsk())
         );
 
         orderBook.deleteOrder(secondOrderId);
@@ -193,8 +194,8 @@ public class TreeOrderBookTest extends OrderBookContractTest {
         assertAll(
                 () -> assertThrows(NoSuchElementException.class, () -> orderBook.getOrder(secondOrderId)),
                 () -> assertThrows(NoSuchElementException.class, () -> orderBook.getPriceLevel(PRICE, side)),
-                () -> assertEquals(0L, orderBook.getBestBid()),
-                () -> assertEquals(0L, orderBook.getBestAsk())
+                () -> assertEquals(NULL_PRICE, orderBook.getBestBid()),
+                () -> assertEquals(NULL_PRICE, orderBook.getBestAsk())
         );
     }
 }

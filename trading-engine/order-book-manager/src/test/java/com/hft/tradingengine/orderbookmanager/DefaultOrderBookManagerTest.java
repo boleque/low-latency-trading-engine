@@ -16,6 +16,7 @@ import com.hft.tradingengine.orderbook.model.Side;
 import com.hft.tradingengine.orderbookmanager.model.OrderBookContext;
 import com.hft.tradingengine.orderbookmanager.model.OrderBookState;
 
+import static com.hft.tradingengine.orderbook.OrderBookView.NULL_PRICE;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -86,7 +87,7 @@ public class DefaultOrderBookManagerTest {
                 () -> assertEquals(Side.BID, orderBook.getOrder(ORDER_ID).getSide()),
                 () -> assertEquals(QUANTITY, orderBook.getPriceLevel(BID_PRICE, Side.BID).getQuantity()),
                 () -> assertEquals(BID_PRICE, orderBook.getBestBid()),
-                () -> assertEquals(0L, orderBook.getBestAsk())
+                () -> assertEquals(NULL_PRICE, orderBook.getBestAsk())
         );
     }
 
@@ -170,7 +171,7 @@ public class DefaultOrderBookManagerTest {
                         () -> orderBook.getPriceLevel(BID_PRICE, Side.BID)),
                 () -> assertEquals(QUANTITY, orderBook.getOrder(SECOND_ORDER_ID).getQuantity()),
                 () -> assertEquals(QUANTITY, orderBook.getPriceLevel(ASK_PRICE, Side.ASK).getQuantity()),
-                () -> assertEquals(0L, orderBook.getBestBid()),
+                () -> assertEquals(NULL_PRICE, orderBook.getBestBid()),
                 () -> assertEquals(ASK_PRICE, orderBook.getBestAsk())
         );
     }
@@ -324,8 +325,8 @@ public class DefaultOrderBookManagerTest {
                 () -> assertEquals(OrderBookState.EMPTY, context.getState()),
                 () -> assertEquals(SEQUENCE_NUMBER, context.getLastSequenceNumber()),
                 () -> assertEquals(0L, context.getOrderBook().getTotalOrderCount()),
-                () -> assertEquals(0L, context.getOrderBook().getBestBid()),
-                () -> assertEquals(0L, context.getOrderBook().getBestAsk())
+                () -> assertEquals(NULL_PRICE, context.getOrderBook().getBestBid()),
+                () -> assertEquals(NULL_PRICE, context.getOrderBook().getBestAsk())
         );
     }
 
@@ -510,8 +511,8 @@ public class DefaultOrderBookManagerTest {
                 () -> assertEquals(newSnapshotSequence, context.getLastSequenceNumber()),
                 () -> assertEquals(1L, context.getExpectedOrderCount()),
                 () -> assertEquals(0L, context.getOrderBook().getTotalOrderCount()),
-                () -> assertEquals(0L, context.getOrderBook().getBestBid()),
-                () -> assertEquals(0L, context.getOrderBook().getBestAsk())
+                () -> assertEquals(NULL_PRICE, context.getOrderBook().getBestBid()),
+                () -> assertEquals(NULL_PRICE, context.getOrderBook().getBestAsk())
         );
 
         orderBookManager.addSnapshot(INSTRUMENT_ID, NEW_ORDER_ID, ASK_PRICE, QUANTITY, Side.ASK);
@@ -603,7 +604,7 @@ public class DefaultOrderBookManagerTest {
                 () -> assertEquals(QUANTITY + 30L,
                         context.getOrderBook().getPriceLevel(ASK_PRICE, Side.ASK).getQuantity()),
                 () -> assertEquals(ASK_PRICE, context.getOrderBook().getBestAsk()),
-                () -> assertEquals(0L, context.getOrderBook().getBestBid())
+                () -> assertEquals(NULL_PRICE, context.getOrderBook().getBestBid())
         );
     }
 

@@ -23,12 +23,12 @@ public final class TreeOrderBook implements OrderBook {
 
     @Override
     public long getBestBid() {
-        return bidsPriceLevelsMap.isEmpty() ? 0L : bidsPriceLevelsMap.firstKey();
+        return bidsPriceLevelsMap.isEmpty() ? NULL_PRICE : bidsPriceLevelsMap.firstKey();
     }
 
     @Override
     public long getBestAsk() {
-        return asksPriceLevelsMap.isEmpty() ? 0L : asksPriceLevelsMap.firstKey();
+        return asksPriceLevelsMap.isEmpty() ? NULL_PRICE : asksPriceLevelsMap.firstKey();
     }
 
     @Override

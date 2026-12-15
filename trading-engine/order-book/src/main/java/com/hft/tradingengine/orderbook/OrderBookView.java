@@ -8,6 +8,8 @@ import com.hft.tradingengine.orderbook.model.PriceLevel;
 import com.hft.tradingengine.orderbook.model.Side;
 
 public interface OrderBookView {
+    long NULL_PRICE = Long.MIN_VALUE;
+
     Order getOrder(long orderId) throws NoSuchElementException;
 
     PriceLevel getPriceLevel(long price, Side side) throws NoSuchElementException;
