@@ -12,13 +12,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-public class TreeOrderBookTest {
+public class OnHeapOrderBookTest {
 
     private static final long ORDER_ID = 1L;
     private static final long PRICE = 1000L;
     private static final long QUANTITY = 20L;
 
-    private final OrderBook orderBook = new TreeOrderBook(16, 16);
+    private final OrderBook orderBook = new OnHeapOrderBook(16, 16);
 
     @Test
     void shouldReturnZeroBestPricesForEmptyBook() {
@@ -182,7 +182,7 @@ public class TreeOrderBookTest {
 
     @Test
     void shouldWorkWithoutPreallocatedObjects() {
-        OrderBook emptyPoolsOrderBook = new TreeOrderBook(0, 0);
+        OrderBook emptyPoolsOrderBook = new OnHeapOrderBook(0, 0);
 
         assertEquals(OperationResult.APPLIED, emptyPoolsOrderBook.addOrder(ORDER_ID, PRICE, QUANTITY, Side.BID));
         assertEquals(OperationResult.APPLIED, emptyPoolsOrderBook.deleteOrder(ORDER_ID));

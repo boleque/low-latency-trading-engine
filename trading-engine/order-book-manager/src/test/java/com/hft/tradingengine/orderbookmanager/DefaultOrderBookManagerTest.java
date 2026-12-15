@@ -12,7 +12,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import com.hft.tradingengine.orderbook.OperationResult;
 import com.hft.tradingengine.orderbook.OrderBook;
-import com.hft.tradingengine.orderbook.TreeOrderBook;
+import com.hft.tradingengine.orderbook.OnHeapOrderBook;
 import com.hft.tradingengine.orderbook.Side;
 import com.hft.tradingengine.orderbookmanager.model.OrderBookContext;
 import com.hft.tradingengine.orderbookmanager.model.OrderBookState;
@@ -45,7 +45,7 @@ public class DefaultOrderBookManagerTest {
     void setUp() {
         contextsByInstrumentId = new Long2ObjectHashMap<>();
         orderBookManager = new DefaultOrderBookManager(
-                () -> new TreeOrderBook(16, 16), contextsByInstrumentId);
+                () -> new OnHeapOrderBook(16, 16), contextsByInstrumentId);
     }
 
     @Test
@@ -313,7 +313,7 @@ public class DefaultOrderBookManagerTest {
     @EnumSource(Operation.class)
     void shouldIgnoreEventsForEmptyState(Operation operation) {
         OrderBookContext context = OrderBookContext.builder()
-                .orderBook(new TreeOrderBook(16, 16))
+                .orderBook(new OnHeapOrderBook(16, 16))
                 .state(OrderBookState.EMPTY)
                 .lastSequenceNumber(SEQUENCE_NUMBER)
                 .build();

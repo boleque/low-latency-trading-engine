@@ -7,7 +7,7 @@ import java.util.function.Consumer;
 
 import org.agrona.collections.Long2ObjectHashMap;
 
-public final class TreeOrderBook implements OrderBook {
+public final class OnHeapOrderBook implements OrderBook {
 
     private final PriceLevels bids;
 
@@ -19,7 +19,7 @@ public final class TreeOrderBook implements OrderBook {
 
     private final ArrayDeque<PriceLevel> freePriceLevels = new ArrayDeque<>();
 
-    public TreeOrderBook(int orderCapacity, int priceLevelCapacity) {
+    public OnHeapOrderBook(int orderCapacity, int priceLevelCapacity) {
         bids = new PriceLevels(Side.BID, priceLevelCapacity);
         asks = new PriceLevels(Side.ASK, priceLevelCapacity);
         for (int i = 0; i < orderCapacity; i++) {

@@ -11,7 +11,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import com.hft.marketdataprotocol.MarketDataAdapter;
-import com.hft.tradingengine.orderbook.TreeOrderBook;
+import com.hft.tradingengine.orderbook.OnHeapOrderBook;
 import com.hft.tradingengine.orderbookmanager.DefaultOrderBookManager;
 import com.hft.tradingengine.orderbookmanager.OrderBookManager;
 import com.hft.transport.aeron.AeronMessageReceiver;
@@ -30,7 +30,7 @@ public class MarketDataConfiguration {
     @Bean
     public OrderBookManager orderBookManager(OrderBookProperties properties) {
         return new DefaultOrderBookManager(
-                () -> new TreeOrderBook(properties.orderCapacity(), properties.priceLevelCapacity()),
+                () -> new OnHeapOrderBook(properties.orderCapacity(), properties.priceLevelCapacity()),
                 new Long2ObjectHashMap<>());
     }
 
