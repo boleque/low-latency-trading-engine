@@ -12,4 +12,12 @@
 
     <artifactId>transport-api</artifactId>
     <name>Transport API</name>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.agrona</groupId>
+            <artifactId>agrona</artifactId>
+            <version>${agrona.version}</version>
+        </dependency>
+    </dependencies>
 </project>
