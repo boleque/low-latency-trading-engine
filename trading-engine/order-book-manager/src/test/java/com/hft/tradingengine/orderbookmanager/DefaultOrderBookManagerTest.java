@@ -16,7 +16,7 @@ import com.hft.tradingengine.orderbook.Side;
 import com.hft.tradingengine.orderbookmanager.model.OrderBookContext;
 import com.hft.tradingengine.orderbookmanager.model.OrderBookState;
 
-import static com.hft.tradingengine.orderbook.OrderBookView.NULL_PRICE;
+import static com.hft.tradingengine.orderbook.OrderBook.NULL_PRICE;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
