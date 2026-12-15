@@ -38,16 +38,6 @@
         </dependency>
         <dependency>
             <groupId>com.hft</groupId>
-            <artifactId>common</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>com.hft</groupId>
-            <artifactId>protocol</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>com.hft</groupId>
             <artifactId>order-book</artifactId>
             <version>${project.version}</version>
         </dependency>
