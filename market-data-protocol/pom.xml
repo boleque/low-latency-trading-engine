@@ -16,6 +16,7 @@
     <properties>
         <sbe.version>1.42.1</sbe.version>
         <agrona.version>2.7.2</agrona.version>
+        <aeron.version>1.54.0</aeron.version>
     </properties>
 
     <dependencies>
@@ -28,6 +29,17 @@
             <groupId>org.agrona</groupId>
             <artifactId>agrona</artifactId>
             <version>${agrona.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.aeron</groupId>
+            <artifactId>aeron-client</artifactId>
+            <version>${aeron.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.aeron</groupId>
+            <artifactId>aeron-driver</artifactId>
+            <version>${aeron.version}</version>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>

@@ -1,6 +1,5 @@
 package com.hft.marketdataprotocol;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import org.agrona.concurrent.UnsafeBuffer;
@@ -42,7 +41,7 @@ public class MarketDataAdapterTest {
     private static final int FOREIGN_SCHEMA_ID = 2;
 
     private final UnsafeBuffer buffer = new UnsafeBuffer(new byte[256]);
-    private final RecordingListener listener = new RecordingListener();
+    private final RecordingMarketDataListener listener = new RecordingMarketDataListener();
     private MarketDataAdapter adapter;
 
     @BeforeEach
@@ -242,51 +241,5 @@ public class MarketDataAdapterTest {
         dto.price(PRICE);
         dto.quantity(QUANTITY);
         return new SbeSnapshotOrderMessageEncoder().encode(dto, buffer, offset);
-    }
-
-    private static final class RecordingListener implements MarketDataListener {
-
-        private final List<List<Object>> calls = new ArrayList<>();
-
-        @Override
-        public void onOrderAdd(
-                long instrumentId, long sequenceNumber, long orderId, Side side, long price, long quantity) {
-            calls.add(List.of("onOrderAdd", instrumentId, sequenceNumber, orderId, side, price, quantity));
-        }
-
-        @Override
-        public void onOrderModify(long instrumentId, long sequenceNumber, long orderId, long quantity) {
-            calls.add(List.of("onOrderModify", instrumentId, sequenceNumber, orderId, quantity));
-        }
-
-        @Override
-        public void onOrderDelete(long instrumentId, long sequenceNumber, long orderId) {
-            calls.add(List.of("onOrderDelete", instrumentId, sequenceNumber, orderId));
-        }
-
-        @Override
-        public void onSnapshotStart(long instrumentId, long sequenceNumber, long expectedOrderCount) {
-            calls.add(List.of("onSnapshotStart", instrumentId, sequenceNumber, expectedOrderCount));
-        }
-
-        @Override
-        public void onSnapshotOrder(long instrumentId, long orderId, Side side, long price, long quantity) {
-            calls.add(List.of("onSnapshotOrder", instrumentId, orderId, side, price, quantity));
-        }
-
-        @Override
-        public void onSnapshotEnd(long instrumentId, long sequenceNumber) {
-            calls.add(List.of("onSnapshotEnd", instrumentId, sequenceNumber));
-        }
-
-        @Override
-        public void onUnknown(int schemaId, int templateId) {
-            calls.add(List.of("onUnknown", schemaId, templateId));
-        }
-
-        @Override
-        public void onMalformed(int templateId, int length) {
-            calls.add(List.of("onMalformed", templateId, length));
-        }
     }
 }
