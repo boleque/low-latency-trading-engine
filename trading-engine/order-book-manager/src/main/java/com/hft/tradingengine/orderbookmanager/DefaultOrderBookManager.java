@@ -7,7 +7,7 @@ import com.hft.tradingengine.orderbookmanager.model.OrderBookContext;
 import com.hft.tradingengine.orderbookmanager.model.OrderBookState;
 
 import lombok.RequiredArgsConstructor;
-import com.hft.tradingengine.orderbook.model.Side;
+import com.hft.tradingengine.orderbook.Side;
 
 
 @RequiredArgsConstructor

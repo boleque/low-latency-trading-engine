@@ -2,8 +2,6 @@ package com.hft.tradingengine.orderbook;
 
 import java.util.NoSuchElementException;
 
-import com.hft.tradingengine.orderbook.model.Side;
-
 public interface OrderBook extends OrderBookView {
     void addOrder(long orderId, long price, long quantity, Side side);
 

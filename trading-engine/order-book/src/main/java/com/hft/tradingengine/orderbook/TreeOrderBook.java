@@ -9,17 +9,13 @@ import java.util.function.Consumer;
 
 import org.agrona.collections.Long2ObjectHashMap;
 
-import com.hft.tradingengine.orderbook.model.OrderView;
-import com.hft.tradingengine.orderbook.model.PriceLevelView;
-import com.hft.tradingengine.orderbook.model.Side;
-
 public final class TreeOrderBook implements OrderBook {
 
-    private final NavigableMap<Long, PriceLevelEntry> bidsPriceLevelsMap = new TreeMap<>(Comparator.reverseOrder());
+    private final NavigableMap<Long, PriceLevel> bidsPriceLevelsMap = new TreeMap<>(Comparator.reverseOrder());
 
-    private final NavigableMap<Long, PriceLevelEntry> asksPriceLevelsMap = new TreeMap<>();
+    private final NavigableMap<Long, PriceLevel> asksPriceLevelsMap = new TreeMap<>();
 
-    private final Long2ObjectHashMap<OrderEntry> ordersById = new Long2ObjectHashMap<>();
+    private final Long2ObjectHashMap<Order> ordersById = new Long2ObjectHashMap<>();
 
     @Override
     public long getBestBid() {
@@ -32,13 +28,13 @@ public final class TreeOrderBook implements OrderBook {
     }
 
     @Override
-    public OrderView getOrder(long orderId) throws NoSuchElementException {
+    public Order getOrder(long orderId) throws NoSuchElementException {
         return requireOrder(orderId);
     }
 
     @Override
-    public PriceLevelView getPriceLevel(long price, Side side) throws NoSuchElementException {
-        PriceLevelEntry priceLevel = getPriceLevels(side).get(price);
+    public PriceLevel getPriceLevel(long price, Side side) throws NoSuchElementException {
+        PriceLevel priceLevel = getPriceLevels(side).get(price);
         if (priceLevel == null) {
             throw new NoSuchElementException("Price level for price " + price + " does not exist.");
         }
@@ -51,13 +47,13 @@ public final class TreeOrderBook implements OrderBook {
     }
 
     @Override
-    public void forEachPriceLevel(Side side, Consumer<PriceLevelView> consumer) {
+    public void forEachPriceLevel(Side side, Consumer<PriceLevel> consumer) {
         Objects.requireNonNull(consumer, "consumer must not be null");
     }
 
     @Override
     public void addOrder(long orderId, long price, long quantity, Side side) {
-        NavigableMap<Long, PriceLevelEntry> priceLevels = getPriceLevels(side);
+        NavigableMap<Long, PriceLevel> priceLevels = getPriceLevels(side);
 
         if (ordersById.containsKey(orderId)) {
             throw new IllegalArgumentException("Order with ID " + orderId + " already exists.");
@@ -67,16 +63,16 @@ public final class TreeOrderBook implements OrderBook {
             throw new IllegalArgumentException("Quantity must be greater than zero.");
         }
 
-        PriceLevelEntry priceLevel = priceLevels.get(price);
+        PriceLevel priceLevel = priceLevels.get(price);
         if (priceLevel == null) {
-            priceLevel = new PriceLevelEntry(price, quantity, 1);
+            priceLevel = new PriceLevel(price, quantity, 1);
             priceLevels.put(price, priceLevel);
         } else {
             priceLevel.quantity += quantity;
             priceLevel.orderCount++;
         }
 
-        ordersById.put(orderId, new OrderEntry(orderId, side, priceLevel, quantity));
+        ordersById.put(orderId, new Order(orderId, side, priceLevel, quantity));
     }
 
     @Override
@@ -85,40 +81,40 @@ public final class TreeOrderBook implements OrderBook {
             throw new IllegalArgumentException("New quantity must be greater than zero.");
         }
 
-        OrderEntry entry = requireOrder(orderId);
-        entry.level.quantity += newQuantity - entry.quantity;
-        entry.quantity = newQuantity;
+        Order order = requireOrder(orderId);
+        order.level.quantity += newQuantity - order.quantity;
+        order.quantity = newQuantity;
     }
 
     @Override
     public void deleteOrder(long orderId) {
-        OrderEntry entry = ordersById.remove(orderId);
-        if (entry == null) {
+        Order order = ordersById.remove(orderId);
+        if (order == null) {
             throw orderNotFound(orderId);
         }
 
-        PriceLevelEntry priceLevel = entry.level;
+        PriceLevel priceLevel = order.level;
         if (priceLevel.orderCount == 1) {
-            getPriceLevels(entry.side).remove(priceLevel.price);
+            getPriceLevels(order.getSide()).remove(priceLevel.price);
         } else {
-            priceLevel.quantity -= entry.quantity;
+            priceLevel.quantity -= order.quantity;
             priceLevel.orderCount--;
         }
     }
 
-    private OrderEntry requireOrder(long orderId) {
-        OrderEntry entry = ordersById.get(orderId);
-        if (entry == null) {
+    private Order requireOrder(long orderId) {
+        Order order = ordersById.get(orderId);
+        if (order == null) {
             throw orderNotFound(orderId);
         }
-        return entry;
+        return order;
     }
 
     private static NoSuchElementException orderNotFound(long orderId) {
         return new NoSuchElementException("Order with ID " + orderId + " does not exist.");
     }
 
-    private NavigableMap<Long, PriceLevelEntry> getPriceLevels(Side side) {
+    private NavigableMap<Long, PriceLevel> getPriceLevels(Side side) {
         if (side == null) {
             throw new IllegalArgumentException("Order side must not be null.");
         }
@@ -130,70 +126,6 @@ public final class TreeOrderBook implements OrderBook {
                 return asksPriceLevelsMap;
             default:
                 throw new IllegalArgumentException("Invalid side: " + side);
-        }
-    }
-
-    /**
-     * Internal order record with a direct reference to its price level.
-     */
-    private static final class OrderEntry implements OrderView {
-        private final long orderId;
-        private final Side side;
-        private final PriceLevelEntry level;
-        private long quantity;
-
-        private OrderEntry(long orderId, Side side, PriceLevelEntry level, long quantity) {
-            this.orderId = orderId;
-            this.side = side;
-            this.level = level;
-            this.quantity = quantity;
-        }
-
-        @Override
-        public long getOrderId() {
-            return orderId;
-        }
-
-        @Override
-        public long getPrice() {
-            return level.price;
-        }
-
-        @Override
-        public Side getSide() {
-            return side;
-        }
-
-        @Override
-        public long getQuantity() {
-            return quantity;
-        }
-    }
-
-    private static final class PriceLevelEntry implements PriceLevelView {
-        private final long price;
-        private long quantity;
-        private int orderCount;
-
-        private PriceLevelEntry(long price, long quantity, int orderCount) {
-            this.price = price;
-            this.quantity = quantity;
-            this.orderCount = orderCount;
-        }
-
-        @Override
-        public long getPrice() {
-            return price;
-        }
-
-        @Override
-        public long getQuantity() {
-            return quantity;
-        }
-
-        @Override
-        public int getOrderCount() {
-            return orderCount;
         }
     }
 }

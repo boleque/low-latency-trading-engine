@@ -84,10 +84,10 @@ public final class OrderBookUpdater implements MarketDataListener {
                 "Malformed market data message: templateId=" + templateId + ", length=" + length));
     }
 
-    private static com.hft.tradingengine.orderbook.model.Side toDomainSide(Side side) {
+    private static com.hft.tradingengine.orderbook.Side toDomainSide(Side side) {
         return switch (side) {
-            case BID -> com.hft.tradingengine.orderbook.model.Side.BID;
-            case ASK -> com.hft.tradingengine.orderbook.model.Side.ASK;
+            case BID -> com.hft.tradingengine.orderbook.Side.BID;
+            case ASK -> com.hft.tradingengine.orderbook.Side.ASK;
             case NULL_VAL -> throw new IllegalArgumentException("Unexpected side: " + side);
         };
     }

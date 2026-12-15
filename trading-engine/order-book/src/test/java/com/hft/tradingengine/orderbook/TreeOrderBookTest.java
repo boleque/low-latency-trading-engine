@@ -6,10 +6,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
-import com.hft.tradingengine.orderbook.model.OrderView;
-import com.hft.tradingengine.orderbook.model.PriceLevelView;
-import com.hft.tradingengine.orderbook.model.Side;
-
 import static com.hft.tradingengine.orderbook.OrderBookView.NULL_PRICE;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -39,7 +35,7 @@ public class TreeOrderBookTest extends OrderBookContractTest {
     @EnumSource(Side.class)
     void shouldSuccessfullyAddOrder(Side side) {
         orderBook.addOrder(ORDER_ID, PRICE, QUANTITY, side);
-        OrderView addedOrder = orderBook.getOrder(ORDER_ID);
+        Order addedOrder = orderBook.getOrder(ORDER_ID);
 
         assertAll(
                 () -> assertEquals(ORDER_ID, addedOrder.getOrderId()),
@@ -61,8 +57,8 @@ public class TreeOrderBookTest extends OrderBookContractTest {
         orderBook.addOrder(ORDER_ID, price, quantity, Side.BID);
 
         orderBook.modifyOrder(ORDER_ID, newQuantity);
-        OrderView order = orderBook.getOrder(ORDER_ID);
-        PriceLevelView modifiedPriceLevel = orderBook.getPriceLevel(price, Side.BID);
+        Order order = orderBook.getOrder(ORDER_ID);
+        PriceLevel modifiedPriceLevel = orderBook.getPriceLevel(price, Side.BID);
 
         assertAll(
                 () -> assertEquals(newQuantity, order.getQuantity()),
@@ -122,10 +118,10 @@ public class TreeOrderBookTest extends OrderBookContractTest {
 
     @ParameterizedTest
     @EnumSource(Side.class)
-    void shouldReflectCurrentBookStateThroughViews(Side side) {
+    void shouldReturnLiveOrderAndPriceLevel(Side side) {
         orderBook.addOrder(ORDER_ID, PRICE, QUANTITY, side);
-        OrderView order = orderBook.getOrder(ORDER_ID);
-        PriceLevelView priceLevel = orderBook.getPriceLevel(PRICE, side);
+        Order order = orderBook.getOrder(ORDER_ID);
+        PriceLevel priceLevel = orderBook.getPriceLevel(PRICE, side);
 
         orderBook.modifyOrder(ORDER_ID, 10L);
 

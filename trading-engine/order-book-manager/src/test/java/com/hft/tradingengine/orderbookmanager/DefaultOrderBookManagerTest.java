@@ -12,7 +12,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import com.hft.tradingengine.orderbook.OrderBook;
 import com.hft.tradingengine.orderbook.TreeOrderBook;
-import com.hft.tradingengine.orderbook.model.Side;
+import com.hft.tradingengine.orderbook.Side;
 import com.hft.tradingengine.orderbookmanager.model.OrderBookContext;
 import com.hft.tradingengine.orderbookmanager.model.OrderBookState;
 

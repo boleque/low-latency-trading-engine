@@ -33,7 +33,7 @@ public class OrderBookUpdaterTest {
         updater.onOrderAdd(INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID, Side.BID, PRICE, QUANTITY);
 
         assertEquals(List.of(List.of("addOrder", INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID, PRICE, QUANTITY,
-                com.hft.tradingengine.orderbook.model.Side.BID)), manager.calls);
+                com.hft.tradingengine.orderbook.Side.BID)), manager.calls);
         assertTrue(errors.isEmpty());
     }
 
@@ -42,7 +42,7 @@ public class OrderBookUpdaterTest {
         updater.onOrderAdd(INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID, Side.ASK, PRICE, QUANTITY);
 
         assertEquals(List.of(List.of("addOrder", INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID, PRICE, QUANTITY,
-                com.hft.tradingengine.orderbook.model.Side.ASK)), manager.calls);
+                com.hft.tradingengine.orderbook.Side.ASK)), manager.calls);
         assertTrue(errors.isEmpty());
     }
 
@@ -77,7 +77,7 @@ public class OrderBookUpdaterTest {
         updater.onSnapshotOrder(INSTRUMENT_ID, ORDER_ID, Side.ASK, PRICE, QUANTITY);
 
         assertEquals(List.of(List.of("addSnapshot", INSTRUMENT_ID, ORDER_ID, PRICE, QUANTITY,
-                com.hft.tradingengine.orderbook.model.Side.ASK)), manager.calls);
+                com.hft.tradingengine.orderbook.Side.ASK)), manager.calls);
         assertTrue(errors.isEmpty());
     }
 
@@ -152,7 +152,7 @@ public class OrderBookUpdaterTest {
         @Override
         public void addSnapshot(
                 long instrumentId, long orderId, long price, long quantity,
-                com.hft.tradingengine.orderbook.model.Side side) {
+                com.hft.tradingengine.orderbook.Side side) {
             record(List.of("addSnapshot", instrumentId, orderId, price, quantity, side));
         }
 
@@ -164,7 +164,7 @@ public class OrderBookUpdaterTest {
         @Override
         public void addOrder(
                 long instrumentId, long sequenceNumber, long orderId, long price, long quantity,
-                com.hft.tradingengine.orderbook.model.Side side) {
+                com.hft.tradingengine.orderbook.Side side) {
             record(List.of("addOrder", instrumentId, sequenceNumber, orderId, price, quantity, side));
         }
 
