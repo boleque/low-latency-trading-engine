@@ -1,20 +1,17 @@
 package com.hft.tradingengine.orderbook;
 
 import java.util.ArrayDeque;
-import java.util.Comparator;
-import java.util.NavigableMap;
 import java.util.NoSuchElementException;
 import java.util.Objects;
-import java.util.TreeMap;
 import java.util.function.Consumer;
 
 import org.agrona.collections.Long2ObjectHashMap;
 
 public final class TreeOrderBook implements OrderBook {
 
-    private final NavigableMap<Long, PriceLevel> bidsPriceLevelsMap = new TreeMap<>(Comparator.reverseOrder());
+    private final PriceLevels bids;
 
-    private final NavigableMap<Long, PriceLevel> asksPriceLevelsMap = new TreeMap<>();
+    private final PriceLevels asks;
 
     private final Long2ObjectHashMap<Order> ordersById = new Long2ObjectHashMap<>();
 
@@ -23,6 +20,8 @@ public final class TreeOrderBook implements OrderBook {
     private final ArrayDeque<PriceLevel> freePriceLevels = new ArrayDeque<>();
 
     public TreeOrderBook(int orderCapacity, int priceLevelCapacity) {
+        bids = new PriceLevels(Side.BID, priceLevelCapacity);
+        asks = new PriceLevels(Side.ASK, priceLevelCapacity);
         for (int i = 0; i < orderCapacity; i++) {
             freeOrders.push(new Order());
         }
@@ -33,12 +32,12 @@ public final class TreeOrderBook implements OrderBook {
 
     @Override
     public long getBestBid() {
-        return bidsPriceLevelsMap.isEmpty() ? NULL_PRICE : bidsPriceLevelsMap.firstKey();
+        return bids.bestPrice();
     }
 
     @Override
     public long getBestAsk() {
-        return asksPriceLevelsMap.isEmpty() ? NULL_PRICE : asksPriceLevelsMap.firstKey();
+        return asks.bestPrice();
     }
 
     @Override
@@ -48,7 +47,7 @@ public final class TreeOrderBook implements OrderBook {
 
     @Override
     public PriceLevel getPriceLevel(long price, Side side) throws NoSuchElementException {
-        PriceLevel priceLevel = getPriceLevels(side).get(price);
+        PriceLevel priceLevel = getPriceLevels(side).find(price);
         if (priceLevel == null) {
             throw new NoSuchElementException("Price level for price " + price + " does not exist.");
         }
@@ -67,7 +66,7 @@ public final class TreeOrderBook implements OrderBook {
 
     @Override
     public OperationResult addOrder(long orderId, long price, long quantity, Side side) {
-        NavigableMap<Long, PriceLevel> priceLevels = getPriceLevels(side);
+        PriceLevels priceLevels = getPriceLevels(side);
 
         if (ordersById.containsKey(orderId)) {
             return OperationResult.DUPLICATE_ORDER;
@@ -77,10 +76,10 @@ public final class TreeOrderBook implements OrderBook {
             return OperationResult.INVALID_QUANTITY;
         }
 
-        PriceLevel priceLevel = priceLevels.get(price);
+        PriceLevel priceLevel = priceLevels.find(price);
         if (priceLevel == null) {
             priceLevel = acquirePriceLevel(price);
-            priceLevels.put(price, priceLevel);
+            priceLevels.insert(priceLevel);
         }
         priceLevel.quantity += quantity;
         priceLevel.orderCount++;
@@ -142,16 +141,16 @@ public final class TreeOrderBook implements OrderBook {
         return order;
     }
 
-    private NavigableMap<Long, PriceLevel> getPriceLevels(Side side) {
+    private PriceLevels getPriceLevels(Side side) {
         if (side == null) {
             throw new IllegalArgumentException("Order side must not be null.");
         }
 
         switch (side) {
             case BID:
-                return bidsPriceLevelsMap;
+                return bids;
             case ASK:
-                return asksPriceLevelsMap;
+                return asks;
             default:
                 throw new IllegalArgumentException("Invalid side: " + side);
         }

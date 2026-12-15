@@ -1,0 +1,96 @@
+package com.hft.tradingengine.orderbook;
+
+import java.util.Arrays;
+import java.util.function.Consumer;
+
+final class PriceLevels {
+
+    private static final int LINEAR_SEARCH_LEVELS = 8;
+
+    private final Side side;
+
+    private long[] prices;
+
+    private PriceLevel[] levels;
+
+    private int size;
+
+    PriceLevels(Side side, int initialCapacity) {
+        this.side = side;
+        this.prices = new long[initialCapacity];
+        this.levels = new PriceLevel[initialCapacity];
+    }
+
+    PriceLevel find(long price) {
+        int index = indexOf(price);
+        return index >= 0 ? levels[index] : null;
+    }
+
+    void insert(PriceLevel level) {
+        int index = -(indexOf(level.price) + 1);
+        ensureCapacity();
+        System.arraycopy(prices, index, prices, index + 1, size - index);
+        System.arraycopy(levels, index, levels, index + 1, size - index);
+        prices[index] = level.price;
+        levels[index] = level;
+        size++;
+    }
+
+    void remove(long price) {
+        int index = indexOf(price);
+        int tail = size - index - 1;
+        System.arraycopy(prices, index + 1, prices, index, tail);
+        System.arraycopy(levels, index + 1, levels, index, tail);
+        size--;
+        levels[size] = null;
+    }
+
+    long bestPrice() {
+        return size == 0 ? OrderBook.NULL_PRICE : prices[size - 1];
+    }
+
+    void forEach(Consumer<PriceLevel> consumer) {
+        for (int i = size - 1; i >= 0; i--) {
+            consumer.accept(levels[i]);
+        }
+    }
+
+    private int indexOf(long price) {
+        int linearEnd = Math.max(size - LINEAR_SEARCH_LEVELS, 0);
+        int i = size - 1;
+        while (i >= linearEnd && isWorse(price, prices[i])) {
+            i--;
+        }
+        if (i >= linearEnd) {
+            return prices[i] == price ? i : -(i + 2);
+        }
+
+        int low = 0;
+        int high = linearEnd - 1;
+        while (low <= high) {
+            int mid = (low + high) >>> 1;
+            long midPrice = prices[mid];
+            if (midPrice == price) {
+                return mid;
+            }
+            if (isWorse(midPrice, price)) {
+                low = mid + 1;
+            } else {
+                high = mid - 1;
+            }
+        }
+        return -(low + 1);
+    }
+
+    private boolean isWorse(long price, long other) {
+        return side == Side.BID ? price < other : price > other;
+    }
+
+    private void ensureCapacity() {
+        if (size == prices.length) {
+            int newCapacity = Math.max(1, size * 2);
+            prices = Arrays.copyOf(prices, newCapacity);
+            levels = Arrays.copyOf(levels, newCapacity);
+        }
+    }
+}
