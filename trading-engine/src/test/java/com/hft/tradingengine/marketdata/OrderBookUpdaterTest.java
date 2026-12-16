@@ -6,9 +6,9 @@ import java.util.NoSuchElementException;
 
 import org.junit.jupiter.api.Test;
 
-import com.hft.marketdataprotocol.sbe.Side;
-import com.hft.tradingengine.orderbook.OperationResult;
-import com.hft.tradingengine.orderbookmanager.OrderBookManager;
+import com.hft.marketdata.sbe.Side;
+import com.hft.orderbook.OperationResult;
+import com.hft.orderbook.OrderBookManager;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -34,7 +34,7 @@ public class OrderBookUpdaterTest {
         updater.onOrderAdd(INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID, Side.BID, PRICE, QUANTITY);
 
         assertEquals(List.of(List.of("addOrder", INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID, PRICE, QUANTITY,
-                com.hft.tradingengine.orderbook.Side.BID)), manager.calls);
+                com.hft.orderbook.Side.BID)), manager.calls);
         assertTrue(errors.isEmpty());
     }
 
@@ -43,7 +43,7 @@ public class OrderBookUpdaterTest {
         updater.onOrderAdd(INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID, Side.ASK, PRICE, QUANTITY);
 
         assertEquals(List.of(List.of("addOrder", INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID, PRICE, QUANTITY,
-                com.hft.tradingengine.orderbook.Side.ASK)), manager.calls);
+                com.hft.orderbook.Side.ASK)), manager.calls);
         assertTrue(errors.isEmpty());
     }
 
@@ -78,7 +78,7 @@ public class OrderBookUpdaterTest {
         updater.onSnapshotOrder(INSTRUMENT_ID, ORDER_ID, Side.ASK, PRICE, QUANTITY);
 
         assertEquals(List.of(List.of("addSnapshot", INSTRUMENT_ID, ORDER_ID, PRICE, QUANTITY,
-                com.hft.tradingengine.orderbook.Side.ASK)), manager.calls);
+                com.hft.orderbook.Side.ASK)), manager.calls);
         assertTrue(errors.isEmpty());
     }
 
@@ -181,7 +181,7 @@ public class OrderBookUpdaterTest {
         @Override
         public OperationResult addSnapshot(
                 long instrumentId, long orderId, long price, long quantity,
-                com.hft.tradingengine.orderbook.Side side) {
+                com.hft.orderbook.Side side) {
             record(List.of("addSnapshot", instrumentId, orderId, price, quantity, side));
             return result;
         }
@@ -194,7 +194,7 @@ public class OrderBookUpdaterTest {
         @Override
         public OperationResult addOrder(
                 long instrumentId, long sequenceNumber, long orderId, long price, long quantity,
-                com.hft.tradingengine.orderbook.Side side) {
+                com.hft.orderbook.Side side) {
             record(List.of("addOrder", instrumentId, sequenceNumber, orderId, price, quantity, side));
             return result;
         }

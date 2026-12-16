@@ -12,7 +12,7 @@ import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 
 import com.hft.tradingengine.TradingEngineApplication;
-import com.hft.tradingengine.orderbookmanager.OrderBookManager;
+import com.hft.orderbook.OrderBookManager;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;

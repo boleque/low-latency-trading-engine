@@ -10,11 +10,11 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import com.hft.marketdataprotocol.MarketDataAdapter;
-import com.hft.tradingengine.orderbook.OnHeapOrderBook;
-import com.hft.tradingengine.orderbookmanager.DefaultOrderBookManager;
-import com.hft.tradingengine.orderbookmanager.OrderBookManager;
-import com.hft.transport.aeron.AeronMessageReceiver;
+import com.hft.marketdata.MarketDataAdapter;
+import com.hft.orderbook.OnHeapOrderBook;
+import com.hft.orderbook.DefaultOrderBookManager;
+import com.hft.orderbook.OrderBookManager;
+import com.hft.transport.AeronMessageReceiver;
 
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties({MarketDataProperties.class, OrderBookProperties.class})

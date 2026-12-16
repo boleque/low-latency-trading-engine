@@ -4,10 +4,10 @@ import java.util.Objects;
 
 import org.agrona.ErrorHandler;
 
-import com.hft.marketdataprotocol.MarketDataListener;
-import com.hft.marketdataprotocol.sbe.Side;
-import com.hft.tradingengine.orderbook.OperationResult;
-import com.hft.tradingengine.orderbookmanager.OrderBookManager;
+import com.hft.marketdata.MarketDataListener;
+import com.hft.marketdata.sbe.Side;
+import com.hft.orderbook.OperationResult;
+import com.hft.orderbook.OrderBookManager;
 
 public final class OrderBookUpdater implements MarketDataListener {
 
@@ -94,10 +94,10 @@ public final class OrderBookUpdater implements MarketDataListener {
         }
     }
 
-    private static com.hft.tradingengine.orderbook.Side toDomainSide(Side side) {
+    private static com.hft.orderbook.Side toDomainSide(Side side) {
         return switch (side) {
-            case BID -> com.hft.tradingengine.orderbook.Side.BID;
-            case ASK -> com.hft.tradingengine.orderbook.Side.ASK;
+            case BID -> com.hft.orderbook.Side.BID;
+            case ASK -> com.hft.orderbook.Side.ASK;
             case NULL_VAL -> throw new IllegalArgumentException("Unexpected side: " + side);
         };
     }
