@@ -13,11 +13,10 @@
     <description>Модульная платформа для высокочастотной торговли</description>
 
     <modules>
-        <module>market-data-protocol</module>
         <module>transport</module>
-        <module>trading-engine/order-book</module>
-        <module>trading-engine/order-book-manager</module>
-        <module>trading-engine/strategy</module>
+        <module>market-data-protocol</module>
+        <module>order-book</module>
+        <module>strategy</module>
         <module>trading-engine</module>
     </modules>
 

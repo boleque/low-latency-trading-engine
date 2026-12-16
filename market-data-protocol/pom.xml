@@ -21,7 +21,7 @@
     <dependencies>
         <dependency>
             <groupId>com.hft</groupId>
-            <artifactId>transport-api</artifactId>
+            <artifactId>transport</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>

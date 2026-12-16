@@ -43,17 +43,12 @@
         </dependency>
         <dependency>
             <groupId>com.hft</groupId>
-            <artifactId>order-book-manager</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>com.hft</groupId>
             <artifactId>market-data-protocol</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>com.hft</groupId>
-            <artifactId>transport-aeron</artifactId>
+            <artifactId>transport</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>

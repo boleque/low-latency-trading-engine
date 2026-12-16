@@ -4,11 +4,10 @@ A modular Java platform for low-latency trading. The trading engine currently re
 
 ## Structure
 
+- `transport` — transport contracts (`MessageReceiver`, `MessageHandler`, `SendResult`) and the Aeron receiver.
 - `market-data-protocol` — SBE schema for market data messages, `MarketDataPublisher` (encoding) and `MarketDataAdapter` (decoding and dispatch to `MarketDataListener`).
-- `transport/transport-api` — transport contracts: `MessageReceiver`, `MessageHandler`, `MessageSender`, `MessageEncoder`.
-- `transport/transport-aeron` — Aeron implementation of the transport contracts.
-- `trading-engine/order-book` — order book: `OnHeapOrderBook` with pooled orders and price levels kept in sorted arrays.
-- `trading-engine/order-book-manager` — per-instrument order books, snapshot and incremental synchronization, sequence number checks.
+- `order-book` — `OnHeapOrderBook` with pooled orders and price levels kept in sorted arrays, and `OrderBookManager` with per-instrument books, snapshot and incremental synchronization, sequence number checks.
+- `strategy` — strategy contracts: `Strategy`, `SignalListener`, `Direction`.
 - `trading-engine` — Spring Boot application: Aeron subscription, `MarketDataAgent` and `OrderBookUpdater` applying market data to the order books.
 
 ## Build
