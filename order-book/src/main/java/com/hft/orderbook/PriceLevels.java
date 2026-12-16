@@ -1,7 +1,6 @@
 package com.hft.orderbook;
 
 import java.util.Arrays;
-import java.util.function.Consumer;
 
 final class PriceLevels {
 
@@ -50,10 +49,12 @@ final class PriceLevels {
         return size == 0 ? OrderBook.NULL_PRICE : prices[size - 1];
     }
 
-    void forEach(Consumer<PriceLevel> consumer) {
-        for (int i = size - 1; i >= 0; i--) {
-            consumer.accept(levels[i]);
-        }
+    int size() {
+        return size;
+    }
+
+    PriceLevel get(int level) {
+        return level >= 0 && level < size ? levels[size - 1 - level] : null;
     }
 
     private int indexOf(long price) {

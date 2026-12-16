@@ -1,7 +1,5 @@
 package com.hft.orderbook;
 
-import java.util.NoSuchElementException;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -9,8 +7,10 @@ import org.junit.jupiter.params.provider.EnumSource;
 import static com.hft.orderbook.OrderBook.NULL_PRICE;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class OnHeapOrderBookTest {
 
@@ -32,14 +32,16 @@ public class OnHeapOrderBookTest {
     @EnumSource(Side.class)
     void shouldSuccessfullyAddOrder(Side side) {
         orderBook.addOrder(ORDER_ID, PRICE, QUANTITY, side);
-        Order addedOrder = orderBook.getOrder(ORDER_ID);
 
         assertAll(
-                () -> assertEquals(ORDER_ID, addedOrder.getOrderId()),
-                () -> assertEquals(PRICE, addedOrder.getPrice()),
-                () -> assertEquals(QUANTITY, addedOrder.getQuantity()),
-                () -> assertEquals(side, addedOrder.getSide()),
-                () -> assertEquals(1, orderBook.getPriceLevel(PRICE, side).getOrderCount()),
+                () -> assertTrue(orderBook.containsOrder(ORDER_ID)),
+                () -> assertEquals(PRICE, orderBook.getOrderPrice(ORDER_ID)),
+                () -> assertEquals(QUANTITY, orderBook.getOrderQuantity(ORDER_ID)),
+                () -> assertEquals(side, orderBook.getOrderSide(ORDER_ID)),
+                () -> assertEquals(1, orderBook.getDepth(side)),
+                () -> assertEquals(PRICE, orderBook.getLevelPrice(side, 0)),
+                () -> assertEquals(QUANTITY, orderBook.getLevelQuantity(side, 0)),
+                () -> assertEquals(1, orderBook.getLevelOrderCount(side, 0)),
                 () -> assertEquals(side == Side.BID ? PRICE : NULL_PRICE, orderBook.getBestBid()),
                 () -> assertEquals(side == Side.ASK ? PRICE : NULL_PRICE, orderBook.getBestAsk())
         );
@@ -54,23 +56,21 @@ public class OnHeapOrderBookTest {
         orderBook.addOrder(ORDER_ID, price, quantity, Side.BID);
 
         orderBook.modifyOrder(ORDER_ID, newQuantity);
-        Order order = orderBook.getOrder(ORDER_ID);
-        PriceLevel modifiedPriceLevel = orderBook.getPriceLevel(price, Side.BID);
 
         assertAll(
-                () -> assertEquals(newQuantity, order.getQuantity()),
-                () -> assertEquals(newQuantity, modifiedPriceLevel.getQuantity())
+                () -> assertEquals(newQuantity, orderBook.getOrderQuantity(ORDER_ID)),
+                () -> assertEquals(newQuantity, orderBook.getLevelQuantity(Side.BID, 0))
         );
     }
 
     @Test
     void shouldSuccessfullyDeleteOrder() {
         orderBook.addOrder(ORDER_ID, PRICE, QUANTITY, Side.ASK);
-        assertNotNull(orderBook.getOrder(ORDER_ID));
+        assertTrue(orderBook.containsOrder(ORDER_ID));
 
         orderBook.deleteOrder(ORDER_ID);
 
-        assertThrows(NoSuchElementException.class, () -> orderBook.getOrder(ORDER_ID));
+        assertFalse(orderBook.containsOrder(ORDER_ID));
     }
 
     @Test
@@ -91,11 +91,11 @@ public class OnHeapOrderBookTest {
                 () -> assertThrows(IllegalArgumentException.class,
                         () -> orderBook.addOrder(ORDER_ID, PRICE, QUANTITY, null)),
                 () -> assertThrows(IllegalArgumentException.class,
-                        () -> orderBook.getPriceLevel(PRICE, null))
+                        () -> orderBook.getDepth(null))
         );
 
         assertAll(
-                () -> assertThrows(NoSuchElementException.class, () -> orderBook.getOrder(ORDER_ID)),
+                () -> assertFalse(orderBook.containsOrder(ORDER_ID)),
                 () -> assertEquals(NULL_PRICE, orderBook.getBestBid()),
                 () -> assertEquals(NULL_PRICE, orderBook.getBestAsk())
         );
@@ -104,25 +104,57 @@ public class OnHeapOrderBookTest {
     @Test
     void shouldReturnUnknownOrderWhenOrderDoesNotExist() {
         assertAll(
-                () -> assertThrows(NoSuchElementException.class, () -> orderBook.getOrder(ORDER_ID)),
+                () -> assertFalse(orderBook.containsOrder(ORDER_ID)),
                 () -> assertEquals(OperationResult.UNKNOWN_ORDER, orderBook.modifyOrder(ORDER_ID, QUANTITY)),
                 () -> assertEquals(OperationResult.UNKNOWN_ORDER, orderBook.deleteOrder(ORDER_ID))
         );
     }
 
+    @Test
+    void shouldReturnNullValuesForUnknownOrder() {
+        assertAll(
+                () -> assertEquals(NULL_PRICE, orderBook.getOrderPrice(ORDER_ID)),
+                () -> assertEquals(0L, orderBook.getOrderQuantity(ORDER_ID)),
+                () -> assertNull(orderBook.getOrderSide(ORDER_ID))
+        );
+    }
+
     @ParameterizedTest
     @EnumSource(Side.class)
-    void shouldReturnLiveOrderAndPriceLevel(Side side) {
+    void shouldReturnLevelsFromBestToWorst(Side side) {
+        long better = side == Side.BID ? PRICE + 1 : PRICE - 1;
+        long worse = side == Side.BID ? PRICE - 1 : PRICE + 1;
         orderBook.addOrder(ORDER_ID, PRICE, QUANTITY, side);
-        Order order = orderBook.getOrder(ORDER_ID);
-        PriceLevel priceLevel = orderBook.getPriceLevel(PRICE, side);
-
-        orderBook.modifyOrder(ORDER_ID, 10L);
+        orderBook.addOrder(ORDER_ID + 1, worse, QUANTITY + 1, side);
+        orderBook.addOrder(ORDER_ID + 2, better, QUANTITY + 2, side);
+        orderBook.addOrder(ORDER_ID + 3, better, QUANTITY + 3, side);
 
         assertAll(
-                () -> assertEquals(10L, order.getQuantity()),
-                () -> assertEquals(10L, priceLevel.getQuantity()),
-                () -> assertEquals(1, priceLevel.getOrderCount())
+                () -> assertEquals(3, orderBook.getDepth(side)),
+                () -> assertEquals(better, orderBook.getLevelPrice(side, 0)),
+                () -> assertEquals(2 * QUANTITY + 5, orderBook.getLevelQuantity(side, 0)),
+                () -> assertEquals(2, orderBook.getLevelOrderCount(side, 0)),
+                () -> assertEquals(PRICE, orderBook.getLevelPrice(side, 1)),
+                () -> assertEquals(QUANTITY, orderBook.getLevelQuantity(side, 1)),
+                () -> assertEquals(1, orderBook.getLevelOrderCount(side, 1)),
+                () -> assertEquals(worse, orderBook.getLevelPrice(side, 2)),
+                () -> assertEquals(QUANTITY + 1, orderBook.getLevelQuantity(side, 2)),
+                () -> assertEquals(1, orderBook.getLevelOrderCount(side, 2))
+        );
+    }
+
+    @ParameterizedTest
+    @EnumSource(Side.class)
+    void shouldReturnNullValuesForLevelOutsideDepth(Side side) {
+        orderBook.addOrder(ORDER_ID, PRICE, QUANTITY, side);
+
+        assertAll(
+                () -> assertEquals(NULL_PRICE, orderBook.getLevelPrice(side, 1)),
+                () -> assertEquals(0L, orderBook.getLevelQuantity(side, 1)),
+                () -> assertEquals(0, orderBook.getLevelOrderCount(side, 1)),
+                () -> assertEquals(NULL_PRICE, orderBook.getLevelPrice(side, -1)),
+                () -> assertEquals(0L, orderBook.getLevelQuantity(side, -1)),
+                () -> assertEquals(0, orderBook.getLevelOrderCount(side, -1))
         );
     }
 
@@ -136,18 +168,17 @@ public class OnHeapOrderBookTest {
         orderBook.addOrder(secondOrderId, PRICE, secondQuantity, side);
 
         assertAll(
-                () -> assertEquals(QUANTITY + secondQuantity, orderBook.getPriceLevel(PRICE, side).getQuantity()),
-                () -> assertEquals(2, orderBook.getPriceLevel(PRICE, side).getOrderCount())
+                () -> assertEquals(QUANTITY + secondQuantity, orderBook.getLevelQuantity(side, 0)),
+                () -> assertEquals(2, orderBook.getLevelOrderCount(side, 0))
         );
 
         orderBook.modifyOrder(ORDER_ID, newQuantity);
 
         assertAll(
-                () -> assertEquals(newQuantity, orderBook.getOrder(ORDER_ID).getQuantity()),
-                () -> assertEquals(secondQuantity, orderBook.getOrder(secondOrderId).getQuantity()),
-                () -> assertEquals(newQuantity + secondQuantity,
-                        orderBook.getPriceLevel(PRICE, side).getQuantity()),
-                () -> assertEquals(2, orderBook.getPriceLevel(PRICE, side).getOrderCount())
+                () -> assertEquals(newQuantity, orderBook.getOrderQuantity(ORDER_ID)),
+                () -> assertEquals(secondQuantity, orderBook.getOrderQuantity(secondOrderId)),
+                () -> assertEquals(newQuantity + secondQuantity, orderBook.getLevelQuantity(side, 0)),
+                () -> assertEquals(2, orderBook.getLevelOrderCount(side, 0))
         );
     }
 
@@ -162,10 +193,11 @@ public class OnHeapOrderBookTest {
         orderBook.deleteOrder(ORDER_ID);
 
         assertAll(
-                () -> assertThrows(NoSuchElementException.class, () -> orderBook.getOrder(ORDER_ID)),
-                () -> assertEquals(secondQuantity, orderBook.getOrder(secondOrderId).getQuantity()),
-                () -> assertEquals(secondQuantity, orderBook.getPriceLevel(PRICE, side).getQuantity()),
-                () -> assertEquals(1, orderBook.getPriceLevel(PRICE, side).getOrderCount()),
+                () -> assertFalse(orderBook.containsOrder(ORDER_ID)),
+                () -> assertEquals(secondQuantity, orderBook.getOrderQuantity(secondOrderId)),
+                () -> assertEquals(1, orderBook.getDepth(side)),
+                () -> assertEquals(secondQuantity, orderBook.getLevelQuantity(side, 0)),
+                () -> assertEquals(1, orderBook.getLevelOrderCount(side, 0)),
                 () -> assertEquals(side == Side.BID ? PRICE : NULL_PRICE, orderBook.getBestBid()),
                 () -> assertEquals(side == Side.ASK ? PRICE : NULL_PRICE, orderBook.getBestAsk())
         );
@@ -173,8 +205,8 @@ public class OnHeapOrderBookTest {
         orderBook.deleteOrder(secondOrderId);
 
         assertAll(
-                () -> assertThrows(NoSuchElementException.class, () -> orderBook.getOrder(secondOrderId)),
-                () -> assertThrows(NoSuchElementException.class, () -> orderBook.getPriceLevel(PRICE, side)),
+                () -> assertFalse(orderBook.containsOrder(secondOrderId)),
+                () -> assertEquals(0, orderBook.getDepth(side)),
                 () -> assertEquals(NULL_PRICE, orderBook.getBestBid()),
                 () -> assertEquals(NULL_PRICE, orderBook.getBestAsk())
         );
@@ -190,11 +222,11 @@ public class OnHeapOrderBookTest {
 
         assertAll(
                 () -> assertEquals(1L, emptyPoolsOrderBook.getTotalOrderCount()),
-                () -> assertEquals(PRICE + 1, emptyPoolsOrderBook.getOrder(ORDER_ID + 1).getPrice()),
-                () -> assertEquals(QUANTITY + 1, emptyPoolsOrderBook.getOrder(ORDER_ID + 1).getQuantity()),
-                () -> assertEquals(Side.ASK, emptyPoolsOrderBook.getOrder(ORDER_ID + 1).getSide()),
-                () -> assertEquals(QUANTITY + 1, emptyPoolsOrderBook.getPriceLevel(PRICE + 1, Side.ASK).getQuantity()),
-                () -> assertEquals(1, emptyPoolsOrderBook.getPriceLevel(PRICE + 1, Side.ASK).getOrderCount()),
+                () -> assertEquals(PRICE + 1, emptyPoolsOrderBook.getOrderPrice(ORDER_ID + 1)),
+                () -> assertEquals(QUANTITY + 1, emptyPoolsOrderBook.getOrderQuantity(ORDER_ID + 1)),
+                () -> assertEquals(Side.ASK, emptyPoolsOrderBook.getOrderSide(ORDER_ID + 1)),
+                () -> assertEquals(QUANTITY + 1, emptyPoolsOrderBook.getLevelQuantity(Side.ASK, 0)),
+                () -> assertEquals(1, emptyPoolsOrderBook.getLevelOrderCount(Side.ASK, 0)),
                 () -> assertEquals(NULL_PRICE, emptyPoolsOrderBook.getBestBid()),
                 () -> assertEquals(PRICE + 1, emptyPoolsOrderBook.getBestAsk())
         );

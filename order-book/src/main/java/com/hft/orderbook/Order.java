@@ -1,6 +1,6 @@
 package com.hft.orderbook;
 
-public final class Order {
+final class Order {
     private long orderId;
     private Side side;
     PriceLevel level;

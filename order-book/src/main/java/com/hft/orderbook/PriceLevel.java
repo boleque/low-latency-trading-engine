@@ -1,6 +1,6 @@
 package com.hft.orderbook;
 
-public final class PriceLevel {
+final class PriceLevel {
     long price;
     long quantity;
     int orderCount;

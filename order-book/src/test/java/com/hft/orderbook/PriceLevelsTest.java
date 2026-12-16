@@ -118,7 +118,9 @@ public class PriceLevelsTest {
 
     private static List<Long> pricesOf(PriceLevels priceLevels) {
         List<Long> prices = new ArrayList<>();
-        priceLevels.forEach(level -> prices.add(level.getPrice()));
+        for (int level = 0; level < priceLevels.size(); level++) {
+            prices.add(priceLevels.get(level).getPrice());
+        }
         return prices;
     }
 }

@@ -1,22 +1,29 @@
 package com.hft.orderbook;
 
-import java.util.NoSuchElementException;
-import java.util.function.Consumer;
-
 public interface OrderBook {
     long NULL_PRICE = Long.MIN_VALUE;
-
-    Order getOrder(long orderId) throws NoSuchElementException;
-
-    PriceLevel getPriceLevel(long price, Side side) throws NoSuchElementException;
 
     long getBestBid();
 
     long getBestAsk();
 
-    long getTotalOrderCount();
+    int getDepth(Side side);
 
-    void forEachPriceLevel(Side side, Consumer<PriceLevel> consumer);
+    long getLevelPrice(Side side, int level);
+
+    long getLevelQuantity(Side side, int level);
+
+    int getLevelOrderCount(Side side, int level);
+
+    boolean containsOrder(long orderId);
+
+    long getOrderPrice(long orderId);
+
+    long getOrderQuantity(long orderId);
+
+    Side getOrderSide(long orderId);
+
+    long getTotalOrderCount();
 
     OperationResult addOrder(long orderId, long price, long quantity, Side side);
 

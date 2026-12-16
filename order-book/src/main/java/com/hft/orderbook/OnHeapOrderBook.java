@@ -1,9 +1,6 @@
 package com.hft.orderbook;
 
 import java.util.ArrayDeque;
-import java.util.NoSuchElementException;
-import java.util.Objects;
-import java.util.function.Consumer;
 
 import org.agrona.collections.Long2ObjectHashMap;
 
@@ -41,27 +38,54 @@ public final class OnHeapOrderBook implements OrderBook {
     }
 
     @Override
-    public Order getOrder(long orderId) throws NoSuchElementException {
-        return requireOrder(orderId);
+    public int getDepth(Side side) {
+        return getPriceLevels(side).size();
     }
 
     @Override
-    public PriceLevel getPriceLevel(long price, Side side) throws NoSuchElementException {
-        PriceLevel priceLevel = getPriceLevels(side).find(price);
-        if (priceLevel == null) {
-            throw new NoSuchElementException("Price level for price " + price + " does not exist.");
-        }
-        return priceLevel;
+    public long getLevelPrice(Side side, int level) {
+        PriceLevel priceLevel = getPriceLevels(side).get(level);
+        return priceLevel != null ? priceLevel.price : NULL_PRICE;
+    }
+
+    @Override
+    public long getLevelQuantity(Side side, int level) {
+        PriceLevel priceLevel = getPriceLevels(side).get(level);
+        return priceLevel != null ? priceLevel.quantity : 0;
+    }
+
+    @Override
+    public int getLevelOrderCount(Side side, int level) {
+        PriceLevel priceLevel = getPriceLevels(side).get(level);
+        return priceLevel != null ? priceLevel.orderCount : 0;
+    }
+
+    @Override
+    public boolean containsOrder(long orderId) {
+        return ordersById.containsKey(orderId);
+    }
+
+    @Override
+    public long getOrderPrice(long orderId) {
+        Order order = ordersById.get(orderId);
+        return order != null ? order.getPrice() : NULL_PRICE;
+    }
+
+    @Override
+    public long getOrderQuantity(long orderId) {
+        Order order = ordersById.get(orderId);
+        return order != null ? order.quantity : 0;
+    }
+
+    @Override
+    public Side getOrderSide(long orderId) {
+        Order order = ordersById.get(orderId);
+        return order != null ? order.getSide() : null;
     }
 
     @Override
     public long getTotalOrderCount() {
         return ordersById.size();
-    }
-
-    @Override
-    public void forEachPriceLevel(Side side, Consumer<PriceLevel> consumer) {
-        Objects.requireNonNull(consumer, "consumer must not be null");
     }
 
     @Override
@@ -131,14 +155,6 @@ public final class OnHeapOrderBook implements OrderBook {
     private PriceLevel acquirePriceLevel(long price) {
         PriceLevel priceLevel = freePriceLevels.poll();
         return (priceLevel != null ? priceLevel : new PriceLevel()).init(price);
-    }
-
-    private Order requireOrder(long orderId) {
-        Order order = ordersById.get(orderId);
-        if (order == null) {
-            throw new NoSuchElementException("Order with ID " + orderId + " does not exist.");
-        }
-        return order;
     }
 
     private PriceLevels getPriceLevels(Side side) {

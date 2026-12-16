@@ -1,7 +1,5 @@
 package com.hft.orderbook;
 
-import java.util.NoSuchElementException;
-
 import org.agrona.collections.Long2ObjectHashMap;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -13,6 +11,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import static com.hft.orderbook.OrderBook.NULL_PRICE;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -75,11 +74,11 @@ public class DefaultOrderBookManagerTest {
                 () -> assertEquals(SEQUENCE_NUMBER, context.getLastSequenceNumber()),
                 () -> assertEquals(EXPECTED_ORDER_COUNT, context.getExpectedOrderCount()),
                 () -> assertEquals(1L, orderBook.getTotalOrderCount()),
-                () -> assertEquals(ORDER_ID, orderBook.getOrder(ORDER_ID).getOrderId()),
-                () -> assertEquals(BID_PRICE, orderBook.getOrder(ORDER_ID).getPrice()),
-                () -> assertEquals(QUANTITY, orderBook.getOrder(ORDER_ID).getQuantity()),
-                () -> assertEquals(Side.BID, orderBook.getOrder(ORDER_ID).getSide()),
-                () -> assertEquals(QUANTITY, orderBook.getPriceLevel(BID_PRICE, Side.BID).getQuantity()),
+                () -> assertTrue(orderBook.containsOrder(ORDER_ID)),
+                () -> assertEquals(BID_PRICE, orderBook.getOrderPrice(ORDER_ID)),
+                () -> assertEquals(QUANTITY, orderBook.getOrderQuantity(ORDER_ID)),
+                () -> assertEquals(Side.BID, orderBook.getOrderSide(ORDER_ID)),
+                () -> assertEquals(QUANTITY, levelQuantity(orderBook, Side.BID, BID_PRICE)),
                 () -> assertEquals(BID_PRICE, orderBook.getBestBid()),
                 () -> assertEquals(NULL_PRICE, orderBook.getBestAsk())
         );
@@ -114,15 +113,15 @@ public class DefaultOrderBookManagerTest {
                 () -> assertEquals(OrderBookState.LIVE, context.getState()),
                 () -> assertEquals(SEQUENCE_NUMBER + 1, context.getLastSequenceNumber()),
                 () -> assertEquals(3L, orderBook.getTotalOrderCount()),
-                () -> assertEquals(NEW_ORDER_ID, orderBook.getOrder(NEW_ORDER_ID).getOrderId()),
-                () -> assertEquals(newPrice, orderBook.getOrder(NEW_ORDER_ID).getPrice()),
-                () -> assertEquals(QUANTITY, orderBook.getOrder(NEW_ORDER_ID).getQuantity()),
-                () -> assertEquals(Side.BID, orderBook.getOrder(NEW_ORDER_ID).getSide()),
-                () -> assertEquals(QUANTITY, orderBook.getPriceLevel(newPrice, Side.BID).getQuantity()),
+                () -> assertTrue(orderBook.containsOrder(NEW_ORDER_ID)),
+                () -> assertEquals(newPrice, orderBook.getOrderPrice(NEW_ORDER_ID)),
+                () -> assertEquals(QUANTITY, orderBook.getOrderQuantity(NEW_ORDER_ID)),
+                () -> assertEquals(Side.BID, orderBook.getOrderSide(NEW_ORDER_ID)),
+                () -> assertEquals(QUANTITY, levelQuantity(orderBook, Side.BID, newPrice)),
                 () -> assertEquals(newPrice, orderBook.getBestBid()),
                 () -> assertEquals(ASK_PRICE, orderBook.getBestAsk()),
-                () -> assertEquals(QUANTITY, orderBook.getOrder(ORDER_ID).getQuantity()),
-                () -> assertEquals(QUANTITY, orderBook.getOrder(SECOND_ORDER_ID).getQuantity())
+                () -> assertEquals(QUANTITY, orderBook.getOrderQuantity(ORDER_ID)),
+                () -> assertEquals(QUANTITY, orderBook.getOrderQuantity(SECOND_ORDER_ID))
         );
     }
 
@@ -139,10 +138,10 @@ public class DefaultOrderBookManagerTest {
                 () -> assertEquals(OrderBookState.LIVE, context.getState()),
                 () -> assertEquals(SEQUENCE_NUMBER + 1, context.getLastSequenceNumber()),
                 () -> assertEquals(EXPECTED_ORDER_COUNT, orderBook.getTotalOrderCount()),
-                () -> assertEquals(newQuantity, orderBook.getOrder(ORDER_ID).getQuantity()),
-                () -> assertEquals(newQuantity, orderBook.getPriceLevel(BID_PRICE, Side.BID).getQuantity()),
-                () -> assertEquals(QUANTITY, orderBook.getOrder(SECOND_ORDER_ID).getQuantity()),
-                () -> assertEquals(QUANTITY, orderBook.getPriceLevel(ASK_PRICE, Side.ASK).getQuantity()),
+                () -> assertEquals(newQuantity, orderBook.getOrderQuantity(ORDER_ID)),
+                () -> assertEquals(newQuantity, levelQuantity(orderBook, Side.BID, BID_PRICE)),
+                () -> assertEquals(QUANTITY, orderBook.getOrderQuantity(SECOND_ORDER_ID)),
+                () -> assertEquals(QUANTITY, levelQuantity(orderBook, Side.ASK, ASK_PRICE)),
                 () -> assertEquals(BID_PRICE, orderBook.getBestBid()),
                 () -> assertEquals(ASK_PRICE, orderBook.getBestAsk())
         );
@@ -160,11 +159,10 @@ public class DefaultOrderBookManagerTest {
                 () -> assertEquals(OrderBookState.LIVE, context.getState()),
                 () -> assertEquals(SEQUENCE_NUMBER + 1, context.getLastSequenceNumber()),
                 () -> assertEquals(1L, orderBook.getTotalOrderCount()),
-                () -> assertThrows(NoSuchElementException.class, () -> orderBook.getOrder(ORDER_ID)),
-                () -> assertThrows(NoSuchElementException.class,
-                        () -> orderBook.getPriceLevel(BID_PRICE, Side.BID)),
-                () -> assertEquals(QUANTITY, orderBook.getOrder(SECOND_ORDER_ID).getQuantity()),
-                () -> assertEquals(QUANTITY, orderBook.getPriceLevel(ASK_PRICE, Side.ASK).getQuantity()),
+                () -> assertFalse(orderBook.containsOrder(ORDER_ID)),
+                () -> assertEquals(-1, levelIndex(orderBook, Side.BID, BID_PRICE)),
+                () -> assertEquals(QUANTITY, orderBook.getOrderQuantity(SECOND_ORDER_ID)),
+                () -> assertEquals(QUANTITY, levelQuantity(orderBook, Side.ASK, ASK_PRICE)),
                 () -> assertEquals(NULL_PRICE, orderBook.getBestBid()),
                 () -> assertEquals(ASK_PRICE, orderBook.getBestAsk())
         );
@@ -192,7 +190,7 @@ public class DefaultOrderBookManagerTest {
                 () -> assertEquals(SEQUENCE_NUMBER, context.getLastSequenceNumber()),
                 () -> assertEquals(EXPECTED_ORDER_COUNT, context.getExpectedOrderCount()),
                 () -> assertEquals(1L, context.getOrderBook().getTotalOrderCount()),
-                () -> assertEquals(QUANTITY, context.getOrderBook().getOrder(ORDER_ID).getQuantity()),
+                () -> assertEquals(QUANTITY, context.getOrderBook().getOrderQuantity(ORDER_ID)),
                 () -> assertEquals(BID_PRICE, context.getOrderBook().getBestBid())
         );
     }
@@ -250,17 +248,17 @@ public class DefaultOrderBookManagerTest {
         assertAll(
                 () -> assertEquals(SEQUENCE_NUMBER + 1, context.getLastSequenceNumber()),
                 () -> assertEquals(3L, orderBook.getTotalOrderCount()),
-                () -> assertEquals(QUANTITY, orderBook.getOrder(NEW_ORDER_ID).getQuantity()),
-                () -> assertEquals(2 * QUANTITY, orderBook.getPriceLevel(BID_PRICE, Side.BID).getQuantity())
+                () -> assertEquals(QUANTITY, orderBook.getOrderQuantity(NEW_ORDER_ID)),
+                () -> assertEquals(2 * QUANTITY, levelQuantity(orderBook, Side.BID, BID_PRICE))
         );
 
         long newQuantity = QUANTITY + 10L;
         orderBookManager.modifyOrder(INSTRUMENT_ID, SEQUENCE_NUMBER + 2, NEW_ORDER_ID, newQuantity);
         assertAll(
                 () -> assertEquals(SEQUENCE_NUMBER + 2, context.getLastSequenceNumber()),
-                () -> assertEquals(newQuantity, orderBook.getOrder(NEW_ORDER_ID).getQuantity()),
+                () -> assertEquals(newQuantity, orderBook.getOrderQuantity(NEW_ORDER_ID)),
                 () -> assertEquals(QUANTITY + newQuantity,
-                        orderBook.getPriceLevel(BID_PRICE, Side.BID).getQuantity())
+                        levelQuantity(orderBook, Side.BID, BID_PRICE))
         );
 
         orderBookManager.deleteOrder(INSTRUMENT_ID, SEQUENCE_NUMBER + 2, NEW_ORDER_ID);
@@ -268,9 +266,9 @@ public class DefaultOrderBookManagerTest {
                 () -> assertEquals(OrderBookState.LIVE, context.getState()),
                 () -> assertEquals(SEQUENCE_NUMBER + 2, context.getLastSequenceNumber()),
                 () -> assertEquals(3L, orderBook.getTotalOrderCount()),
-                () -> assertEquals(newQuantity, orderBook.getOrder(NEW_ORDER_ID).getQuantity()),
+                () -> assertEquals(newQuantity, orderBook.getOrderQuantity(NEW_ORDER_ID)),
                 () -> assertEquals(QUANTITY + newQuantity,
-                        orderBook.getPriceLevel(BID_PRICE, Side.BID).getQuantity())
+                        levelQuantity(orderBook, Side.BID, BID_PRICE))
         );
 
         orderBookManager.deleteOrder(INSTRUMENT_ID, SEQUENCE_NUMBER + 3, NEW_ORDER_ID);
@@ -431,7 +429,7 @@ public class DefaultOrderBookManagerTest {
                 () -> assertEquals(OrderBookState.LIVE, context.getState()),
                 () -> assertEquals(SEQUENCE_NUMBER + 1, context.getLastSequenceNumber()),
                 () -> assertEquals(1L, context.getOrderBook().getTotalOrderCount()),
-                () -> assertEquals(QUANTITY, context.getOrderBook().getOrder(ORDER_ID).getQuantity()),
+                () -> assertEquals(QUANTITY, context.getOrderBook().getOrderQuantity(ORDER_ID)),
                 () -> assertEquals(ASK_PRICE, context.getOrderBook().getBestAsk())
         );
     }
@@ -449,11 +447,11 @@ public class DefaultOrderBookManagerTest {
                 () -> assertEquals(SEQUENCE_NUMBER, context.getLastSequenceNumber()),
                 () -> assertEquals(EXPECTED_ORDER_COUNT, context.getExpectedOrderCount()),
                 () -> assertEquals(3L, context.getOrderBook().getTotalOrderCount()),
-                () -> assertEquals(QUANTITY, context.getOrderBook().getOrder(NEW_ORDER_ID).getQuantity()),
-                () -> assertEquals(QUANTITY, context.getOrderBook().getOrder(ORDER_ID).getQuantity()),
-                () -> assertEquals(QUANTITY, context.getOrderBook().getOrder(SECOND_ORDER_ID).getQuantity()),
+                () -> assertEquals(QUANTITY, context.getOrderBook().getOrderQuantity(NEW_ORDER_ID)),
+                () -> assertEquals(QUANTITY, context.getOrderBook().getOrderQuantity(ORDER_ID)),
+                () -> assertEquals(QUANTITY, context.getOrderBook().getOrderQuantity(SECOND_ORDER_ID)),
                 () -> assertEquals(2 * QUANTITY,
-                        context.getOrderBook().getPriceLevel(BID_PRICE, Side.BID).getQuantity())
+                        levelQuantity(context.getOrderBook(), Side.BID, BID_PRICE))
         );
     }
 
@@ -519,12 +517,11 @@ public class DefaultOrderBookManagerTest {
                 () -> assertEquals(OrderBookState.LIVE, context.getState()),
                 () -> assertEquals(newSnapshotSequence + 1, context.getLastSequenceNumber()),
                 () -> assertEquals(2L, context.getOrderBook().getTotalOrderCount()),
-                () -> assertEquals(QUANTITY + 10L, context.getOrderBook().getOrder(ORDER_ID).getQuantity()),
-                () -> assertEquals(QUANTITY, context.getOrderBook().getOrder(NEW_ORDER_ID).getQuantity()),
-                () -> assertThrows(NoSuchElementException.class,
-                        () -> context.getOrderBook().getOrder(SECOND_ORDER_ID)),
+                () -> assertEquals(QUANTITY + 10L, context.getOrderBook().getOrderQuantity(ORDER_ID)),
+                () -> assertEquals(QUANTITY, context.getOrderBook().getOrderQuantity(NEW_ORDER_ID)),
+                () -> assertFalse(context.getOrderBook().containsOrder(SECOND_ORDER_ID)),
                 () -> assertEquals(2L, previousContext.getOrderBook().getTotalOrderCount()),
-                () -> assertEquals(QUANTITY, previousContext.getOrderBook().getOrder(ORDER_ID).getQuantity())
+                () -> assertEquals(QUANTITY, previousContext.getOrderBook().getOrderQuantity(ORDER_ID))
         );
     }
 
@@ -560,14 +557,14 @@ public class DefaultOrderBookManagerTest {
         assertAll(
                 () -> assertEquals(OrderBookState.LIVE, otherContext.getState()),
                 () -> assertEquals(otherSequenceNumber, otherContext.getLastSequenceNumber()),
-                () -> assertEquals(QUANTITY + 10L, otherContext.getOrderBook().getOrder(ORDER_ID).getQuantity())
+                () -> assertEquals(QUANTITY + 10L, otherContext.getOrderBook().getOrderQuantity(ORDER_ID))
         );
 
         orderBookManager.modifyOrder(otherInstrumentId, otherSequenceNumber + 1, ORDER_ID, QUANTITY + 30L);
         assertAll(
                 () -> assertEquals(OrderBookState.LIVE, context.getState()),
                 () -> assertEquals(SEQUENCE_NUMBER + 1, context.getLastSequenceNumber()),
-                () -> assertEquals(QUANTITY + 20L, context.getOrderBook().getOrder(ORDER_ID).getQuantity())
+                () -> assertEquals(QUANTITY + 20L, context.getOrderBook().getOrderQuantity(ORDER_ID))
         );
 
         orderBookManager.deleteOrder(INSTRUMENT_ID, SEQUENCE_NUMBER + 3, ORDER_ID);
@@ -592,19 +589,18 @@ public class DefaultOrderBookManagerTest {
                 () -> assertEquals(sequenceNumber, context.getLastSequenceNumber()),
                 () -> assertEquals(1L, context.getExpectedOrderCount()),
                 () -> assertEquals(1L, context.getOrderBook().getTotalOrderCount()),
-                () -> assertEquals(QUANTITY + 30L, context.getOrderBook().getOrder(ORDER_ID).getQuantity()),
-                () -> assertEquals(ASK_PRICE, context.getOrderBook().getOrder(ORDER_ID).getPrice()),
-                () -> assertEquals(Side.ASK, context.getOrderBook().getOrder(ORDER_ID).getSide()),
+                () -> assertEquals(QUANTITY + 30L, context.getOrderBook().getOrderQuantity(ORDER_ID)),
+                () -> assertEquals(ASK_PRICE, context.getOrderBook().getOrderPrice(ORDER_ID)),
+                () -> assertEquals(Side.ASK, context.getOrderBook().getOrderSide(ORDER_ID)),
                 () -> assertEquals(QUANTITY + 30L,
-                        context.getOrderBook().getPriceLevel(ASK_PRICE, Side.ASK).getQuantity()),
+                        levelQuantity(context.getOrderBook(), Side.ASK, ASK_PRICE)),
                 () -> assertEquals(ASK_PRICE, context.getOrderBook().getBestAsk()),
                 () -> assertEquals(NULL_PRICE, context.getOrderBook().getBestBid())
         );
     }
 
     private void assertNewOrderAbsent() {
-        assertThrows(NoSuchElementException.class,
-                () -> contextsByInstrumentId.get(INSTRUMENT_ID).getOrderBook().getOrder(NEW_ORDER_ID));
+        assertFalse(contextsByInstrumentId.get(INSTRUMENT_ID).getOrderBook().containsOrder(NEW_ORDER_ID));
     }
 
     private void applyOperation(Operation operation, long instrumentId, long sequenceNumber) {
@@ -665,18 +661,31 @@ public class DefaultOrderBookManagerTest {
         OrderBook orderBook = contextsByInstrumentId.get(INSTRUMENT_ID).getOrderBook();
         assertAll(
                 () -> assertEquals(EXPECTED_ORDER_COUNT, orderBook.getTotalOrderCount()),
-                () -> assertEquals(ORDER_ID, orderBook.getOrder(ORDER_ID).getOrderId()),
-                () -> assertEquals(BID_PRICE, orderBook.getOrder(ORDER_ID).getPrice()),
-                () -> assertEquals(QUANTITY, orderBook.getOrder(ORDER_ID).getQuantity()),
-                () -> assertEquals(Side.BID, orderBook.getOrder(ORDER_ID).getSide()),
-                () -> assertEquals(SECOND_ORDER_ID, orderBook.getOrder(SECOND_ORDER_ID).getOrderId()),
-                () -> assertEquals(ASK_PRICE, orderBook.getOrder(SECOND_ORDER_ID).getPrice()),
-                () -> assertEquals(QUANTITY, orderBook.getOrder(SECOND_ORDER_ID).getQuantity()),
-                () -> assertEquals(Side.ASK, orderBook.getOrder(SECOND_ORDER_ID).getSide()),
-                () -> assertEquals(QUANTITY, orderBook.getPriceLevel(BID_PRICE, Side.BID).getQuantity()),
-                () -> assertEquals(QUANTITY, orderBook.getPriceLevel(ASK_PRICE, Side.ASK).getQuantity()),
+                () -> assertTrue(orderBook.containsOrder(ORDER_ID)),
+                () -> assertEquals(BID_PRICE, orderBook.getOrderPrice(ORDER_ID)),
+                () -> assertEquals(QUANTITY, orderBook.getOrderQuantity(ORDER_ID)),
+                () -> assertEquals(Side.BID, orderBook.getOrderSide(ORDER_ID)),
+                () -> assertTrue(orderBook.containsOrder(SECOND_ORDER_ID)),
+                () -> assertEquals(ASK_PRICE, orderBook.getOrderPrice(SECOND_ORDER_ID)),
+                () -> assertEquals(QUANTITY, orderBook.getOrderQuantity(SECOND_ORDER_ID)),
+                () -> assertEquals(Side.ASK, orderBook.getOrderSide(SECOND_ORDER_ID)),
+                () -> assertEquals(QUANTITY, levelQuantity(orderBook, Side.BID, BID_PRICE)),
+                () -> assertEquals(QUANTITY, levelQuantity(orderBook, Side.ASK, ASK_PRICE)),
                 () -> assertEquals(BID_PRICE, orderBook.getBestBid()),
                 () -> assertEquals(ASK_PRICE, orderBook.getBestAsk())
         );
+    }
+
+    private static int levelIndex(OrderBook orderBook, Side side, long price) {
+        for (int level = 0; level < orderBook.getDepth(side); level++) {
+            if (orderBook.getLevelPrice(side, level) == price) {
+                return level;
+            }
+        }
+        return -1;
+    }
+
+    private static long levelQuantity(OrderBook orderBook, Side side, long price) {
+        return orderBook.getLevelQuantity(side, levelIndex(orderBook, side, price));
     }
 }
