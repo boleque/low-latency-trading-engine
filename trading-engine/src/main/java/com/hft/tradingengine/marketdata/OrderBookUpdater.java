@@ -45,7 +45,7 @@ public final class OrderBookUpdater implements MarketDataListener {
         try {
 
             OperationResult result = orderBookManager.modifyOrder(instrumentId, sequenceNumber, orderId, quantity);
-            report(orderBookManager.modifyOrder(instrumentId, sequenceNumber, orderId, quantity), instrumentId, orderId);
+            report(result, instrumentId, orderId);
             if (result == OperationResult.APPLIED) {
                 strategy.onOrderBookUpdate(instrumentId);
             }
@@ -57,7 +57,11 @@ public final class OrderBookUpdater implements MarketDataListener {
     @Override
     public void onOrderDelete(long instrumentId, long sequenceNumber, long orderId) {
         try {
-            report(orderBookManager.deleteOrder(instrumentId, sequenceNumber, orderId), instrumentId, orderId);
+            OperationResult result = orderBookManager.deleteOrder(instrumentId, sequenceNumber, orderId);
+            report(result, instrumentId, orderId);
+            if (result == OperationResult.APPLIED) {
+                strategy.onOrderBookUpdate(instrumentId);
+            }
         } catch (RuntimeException e) {
             errorHandler.onError(e);
         }
@@ -85,7 +89,10 @@ public final class OrderBookUpdater implements MarketDataListener {
     @Override
     public void onSnapshotEnd(long instrumentId, long sequenceNumber) {
         try {
-            orderBookManager.endSnapshotSync(instrumentId, sequenceNumber);
+            OperationResult result = orderBookManager.endSnapshotSync(instrumentId, sequenceNumber);
+            if (result == OperationResult.APPLIED) {
+                strategy.onOrderBookUpdate(instrumentId);
+            }
         } catch (RuntimeException e) {
             errorHandler.onError(e);
         }

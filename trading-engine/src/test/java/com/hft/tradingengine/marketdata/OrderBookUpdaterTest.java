@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.NoSuchElementException;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import com.hft.marketdata.sbe.Side;
 import com.hft.orderbook.OperationResult;
@@ -105,6 +107,38 @@ public class OrderBookUpdaterTest {
 
         assertEquals(6, errors.size());
         errors.forEach(error -> assertSame(failure, error));
+        assertTrue(updatedInstruments.isEmpty());
+    }
+
+    @Test
+    void shouldNotifyStrategyWhenUpdateIsApplied() {
+        updater.onOrderAdd(INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID, Side.BID, PRICE, QUANTITY);
+        updater.onOrderModify(INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID, QUANTITY);
+        updater.onOrderDelete(INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID);
+        updater.onSnapshotEnd(INSTRUMENT_ID, SEQUENCE_NUMBER);
+
+        assertEquals(List.of(INSTRUMENT_ID, INSTRUMENT_ID, INSTRUMENT_ID, INSTRUMENT_ID), updatedInstruments);
+    }
+
+    @Test
+    void shouldNotNotifyStrategyDuringSnapshotSync() {
+        updater.onSnapshotStart(INSTRUMENT_ID, SEQUENCE_NUMBER, EXPECTED_ORDER_COUNT);
+        updater.onSnapshotOrder(INSTRUMENT_ID, ORDER_ID, Side.ASK, PRICE, QUANTITY);
+
+        assertTrue(updatedInstruments.isEmpty());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = OperationResult.class, names = "APPLIED", mode = EnumSource.Mode.EXCLUDE)
+    void shouldNotNotifyStrategyWhenUpdateIsNotApplied(OperationResult result) {
+        manager.result = result;
+
+        updater.onOrderAdd(INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID, Side.BID, PRICE, QUANTITY);
+        updater.onOrderModify(INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID, QUANTITY);
+        updater.onOrderDelete(INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID);
+        updater.onSnapshotEnd(INSTRUMENT_ID, SEQUENCE_NUMBER);
+
+        assertTrue(updatedInstruments.isEmpty());
     }
 
     @Test
