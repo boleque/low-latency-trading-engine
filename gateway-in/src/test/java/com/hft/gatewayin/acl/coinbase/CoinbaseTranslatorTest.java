@@ -1,12 +1,9 @@
 package com.hft.gatewayin.acl.coinbase;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-
-import com.hft.marketdata.MarketDataListener;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -22,7 +19,7 @@ public class CoinbaseTranslatorTest {
     private static final String NEW_UUID = "new-uuid";
     private static final String UNKNOWN_UUID = "unknown-uuid";
 
-    private final RecordingListener listener = new RecordingListener();
+    private final RecordingMarketDataListener listener = new RecordingMarketDataListener();
     private final CoinbaseTranslator translator = new CoinbaseTranslator(INSTRUMENT_ID, listener);
 
     @BeforeEach
@@ -139,52 +136,5 @@ public class CoinbaseTranslatorTest {
     void shouldRejectValueWithMorePrecisionThanScale() {
         assertThrows(ArithmeticException.class, () -> translator.onMessage(
                 new OpenMessage(PRODUCT_ID, 101L, NEW_UUID, Side.BUY, "100.00", "0.000000001")));
-    }
-
-    private static final class RecordingListener implements MarketDataListener {
-
-        private final List<List<Object>> calls = new ArrayList<>();
-
-        @Override
-        public void onOrderAdd(long instrumentId, long sequenceNumber, long orderId,
-                               com.hft.marketdata.sbe.Side side, long price, long quantity) {
-            calls.add(List.of("orderAdd", instrumentId, sequenceNumber, orderId, side, price, quantity));
-        }
-
-        @Override
-        public void onOrderModify(long instrumentId, long sequenceNumber, long orderId, long quantity) {
-            calls.add(List.of("orderModify", instrumentId, sequenceNumber, orderId, quantity));
-        }
-
-        @Override
-        public void onOrderDelete(long instrumentId, long sequenceNumber, long orderId) {
-            calls.add(List.of("orderDelete", instrumentId, sequenceNumber, orderId));
-        }
-
-        @Override
-        public void onSnapshotStart(long instrumentId, long sequenceNumber, long expectedOrderCount) {
-            calls.add(List.of("snapshotStart", instrumentId, sequenceNumber, expectedOrderCount));
-        }
-
-        @Override
-        public void onSnapshotOrder(long instrumentId, long orderId, com.hft.marketdata.sbe.Side side,
-                                    long price, long quantity) {
-            calls.add(List.of("snapshotOrder", instrumentId, orderId, side, price, quantity));
-        }
-
-        @Override
-        public void onSnapshotEnd(long instrumentId, long sequenceNumber) {
-            calls.add(List.of("snapshotEnd", instrumentId, sequenceNumber));
-        }
-
-        @Override
-        public void onUnknown(int schemaId, int templateId) {
-            calls.add(List.of("unknown", schemaId, templateId));
-        }
-
-        @Override
-        public void onMalformed(int templateId, int length) {
-            calls.add(List.of("malformed", templateId, length));
-        }
     }
 }
