@@ -499,7 +499,7 @@ public class DefaultOrderBookManagerTest {
 
     @ParameterizedTest
     @EnumSource(OrderBookState.class)
-    void shouldStartFreshSnapshotFromAnyStateAndResumeUpdates(OrderBookState initialState) {
+    void shouldReuseClearedBookForNewSnapshotFromAnyStateAndResumeUpdates(OrderBookState initialState) {
         startSnapshotWithOrders();
         if (initialState == OrderBookState.LIVE || initialState == OrderBookState.OUT_OF_SYNC) {
             orderBookManager.endSnapshotSync(INSTRUMENT_ID, SEQUENCE_NUMBER);
@@ -516,8 +516,8 @@ public class DefaultOrderBookManagerTest {
         OrderBookContext context = contextsByInstrumentId.get(INSTRUMENT_ID);
         assertAll(
                 () -> assertEquals(1, contextsByInstrumentId.size()),
-                () -> assertNotSame(previousContext, context),
-                () -> assertNotSame(previousContext.getOrderBook(), context.getOrderBook()),
+                () -> assertSame(previousContext, context),
+                () -> assertSame(previousContext.getOrderBook(), context.getOrderBook()),
                 () -> assertEquals(OrderBookState.SYNC_IN_PROGRESS, context.getState()),
                 () -> assertEquals(newSnapshotSequence, context.getLastSequenceNumber()),
                 () -> assertEquals(1L, context.getExpectedOrderCount()),
@@ -538,9 +538,7 @@ public class DefaultOrderBookManagerTest {
                 () -> assertEquals(2L, context.getOrderBook().getTotalOrderCount()),
                 () -> assertEquals(QUANTITY + 10L, context.getOrderBook().getOrderQuantity(ORDER_ID)),
                 () -> assertEquals(QUANTITY, context.getOrderBook().getOrderQuantity(NEW_ORDER_ID)),
-                () -> assertFalse(context.getOrderBook().containsOrder(SECOND_ORDER_ID)),
-                () -> assertEquals(2L, previousContext.getOrderBook().getTotalOrderCount()),
-                () -> assertEquals(QUANTITY, previousContext.getOrderBook().getOrderQuantity(ORDER_ID))
+                () -> assertFalse(context.getOrderBook().containsOrder(SECOND_ORDER_ID))
         );
     }
 

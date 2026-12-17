@@ -222,6 +222,33 @@ public class OnHeapOrderBookTest {
     }
 
     @Test
+    void shouldClearOrdersAndLevelsAndAcceptNewOrders() {
+        orderBook.addOrder(ORDER_ID, PRICE, QUANTITY, Side.BID);
+        orderBook.addOrder(ORDER_ID + 1, PRICE - 1, QUANTITY, Side.BID);
+        orderBook.addOrder(ORDER_ID + 2, PRICE + 1, QUANTITY, Side.ASK);
+
+        orderBook.clear();
+
+        assertAll(
+                () -> assertEquals(0L, orderBook.getTotalOrderCount()),
+                () -> assertFalse(orderBook.containsOrder(ORDER_ID)),
+                () -> assertEquals(0, orderBook.getDepth(Side.BID)),
+                () -> assertEquals(0, orderBook.getDepth(Side.ASK)),
+                () -> assertEquals(NULL_PRICE, orderBook.getBestBid()),
+                () -> assertEquals(NULL_PRICE, orderBook.getBestAsk())
+        );
+
+        assertEquals(OperationResult.APPLIED, orderBook.addOrder(ORDER_ID, PRICE, QUANTITY * 2, Side.ASK));
+        assertAll(
+                () -> assertEquals(1L, orderBook.getTotalOrderCount()),
+                () -> assertEquals(PRICE, orderBook.getBestAsk()),
+                () -> assertEquals(QUANTITY * 2, orderBook.getLevelQuantity(Side.ASK, 0)),
+                () -> assertEquals(1, orderBook.getLevelOrderCount(Side.ASK, 0)),
+                () -> assertEquals(NULL_PRICE, orderBook.getBestBid())
+        );
+    }
+
+    @Test
     void shouldWorkWithoutPreallocatedObjects() {
         OrderBook emptyPoolsOrderBook = new OnHeapOrderBook(0, 0, 8);
 

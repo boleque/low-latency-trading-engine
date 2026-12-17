@@ -37,14 +37,19 @@ public class DefaultOrderBookManager implements OrderBookManager {
             return OperationResult.INVALID_ORDER_COUNT;
         }
 
-        OrderBookContext context = OrderBookContext.builder()
-            .orderBook(orderBookFactory.create())
-            .state(OrderBookState.SYNC_IN_PROGRESS)
-            .lastSequenceNumber(sequenceNumber)
-            .expectedOrderCount(expectedOrderCount)
-            .build();
+        OrderBookContext context = contextsByInstrumentId.get(instrumentId);
+        if (context == null) {
+            context = OrderBookContext.builder()
+                .orderBook(orderBookFactory.create())
+                .build();
+            contextsByInstrumentId.put(instrumentId, context);
+        } else {
+            context.getOrderBook().clear();
+        }
 
-        contextsByInstrumentId.put(instrumentId, context);
+        context.setState(OrderBookState.SYNC_IN_PROGRESS);
+        context.setLastSequenceNumber(sequenceNumber);
+        context.setExpectedOrderCount(expectedOrderCount);
         return OperationResult.APPLIED;
     }
 

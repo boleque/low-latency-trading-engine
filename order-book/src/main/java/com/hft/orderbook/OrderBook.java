@@ -30,4 +30,6 @@ public interface OrderBook {
     OperationResult modifyOrder(long orderId, long newQuantity);
 
     OperationResult deleteOrder(long orderId);
+
+    void clear();
 }

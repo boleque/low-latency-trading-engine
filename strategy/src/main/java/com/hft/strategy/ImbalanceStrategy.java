@@ -14,6 +14,9 @@ public class ImbalanceStrategy implements Strategy {
     public ImbalanceStrategy(OrderBookManager orderbookManager, SignalListener signalListener, double threshold) {
         this.orderbookManager = Objects.requireNonNull(orderbookManager, "orderbookManager");
         this.signalListener = Objects.requireNonNull(signalListener, "signalListener");
+        if (!(threshold >= 0 && threshold < 1)) {
+            throw new IllegalArgumentException("threshold must be in [0, 1): " + threshold);
+        }
         this.threshold = threshold;
     }
 

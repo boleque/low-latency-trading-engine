@@ -16,5 +16,8 @@ public record MarketDataProperties(
     public MarketDataProperties {
         Objects.requireNonNull(channel, "channel");
         Objects.requireNonNull(idleStrategy, "idleStrategy");
+        if (fragmentLimit <= 0) {
+            throw new IllegalArgumentException("fragmentLimit must be positive: " + fragmentLimit);
+        }
     }
 }

@@ -45,6 +45,11 @@ final class PriceLevels {
         levels[size] = null;
     }
 
+    void clear() {
+        Arrays.fill(levels, 0, size, null);
+        size = 0;
+    }
+
     long bestPrice() {
         return size == 0 ? OrderBook.NULL_PRICE : prices[size - 1];
     }

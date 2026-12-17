@@ -155,6 +155,23 @@ public final class OnHeapOrderBook implements OrderBook {
         return OperationResult.APPLIED;
     }
 
+    @Override
+    public void clear() {
+        for (Order order : ordersById.values()) {
+            freeOrders.push(order);
+        }
+        ordersById.clear();
+        releasePriceLevels(bids);
+        releasePriceLevels(asks);
+    }
+
+    private void releasePriceLevels(PriceLevels priceLevels) {
+        for (int level = 0; level < priceLevels.size(); level++) {
+            freePriceLevels.push(priceLevels.get(level));
+        }
+        priceLevels.clear();
+    }
+
     private Order acquireOrder() {
         Order order = freeOrders.poll();
         return order != null ? order : new Order();

@@ -5,6 +5,8 @@ import java.util.List;
 
 import org.agrona.collections.Long2ObjectHashMap;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.hft.orderbook.DefaultOrderBookManager;
 import com.hft.orderbook.OnHeapOrderBook;
@@ -12,6 +14,7 @@ import com.hft.orderbook.OrderBookManager;
 import com.hft.orderbook.Side;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class ImbalanceStrategyTest {
@@ -27,6 +30,13 @@ public class ImbalanceStrategyTest {
             orderBookManager,
             (instrumentId, direction, strength) -> signals.add(new Signal(instrumentId, direction, strength)),
             THRESHOLD);
+
+    @ParameterizedTest
+    @ValueSource(doubles = {-0.1, 1.0, 1.5, Double.NaN})
+    void shouldRejectThresholdOutsideRange(double threshold) {
+        assertThrows(IllegalArgumentException.class,
+                () -> new ImbalanceStrategy(orderBookManager, (instrumentId, direction, strength) -> { }, threshold));
+    }
 
     @Test
     void shouldSignalBuyWhenBidSideDominates() {
