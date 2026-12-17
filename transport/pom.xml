@@ -13,15 +13,10 @@
     <artifactId>transport</artifactId>
     <name>Transport</name>
 
-    <properties>
-        <aeron.version>1.54.0</aeron.version>
-    </properties>
-
     <dependencies>
         <dependency>
             <groupId>io.aeron</groupId>
             <artifactId>aeron-client</artifactId>
-            <version>${aeron.version}</version>
         </dependency>
         <dependency>
             <groupId>org.agrona</groupId>
@@ -30,7 +25,6 @@
         <dependency>
             <groupId>io.aeron</groupId>
             <artifactId>aeron-driver</artifactId>
-            <version>${aeron.version}</version>
             <scope>test</scope>
         </dependency>
         <dependency>

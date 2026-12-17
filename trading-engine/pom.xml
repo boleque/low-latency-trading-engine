@@ -15,7 +15,6 @@
 
     <properties>
         <spring-boot.version>3.4.3</spring-boot.version>
-        <aeron.version>1.54.0</aeron.version>
         <jdk.internal.misc.opens>--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED</jdk.internal.misc.opens>
     </properties>
 
@@ -59,7 +58,6 @@
         <dependency>
             <groupId>io.aeron</groupId>
             <artifactId>aeron-driver</artifactId>
-            <version>${aeron.version}</version>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
