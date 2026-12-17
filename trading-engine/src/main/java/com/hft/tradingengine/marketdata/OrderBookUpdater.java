@@ -3,6 +3,7 @@ package com.hft.tradingengine.marketdata;
 import java.util.Objects;
 
 import org.agrona.ErrorHandler;
+import org.agrona.collections.Long2ObjectHashMap;
 
 import com.hft.marketdata.MarketDataListener;
 import com.hft.marketdata.sbe.Side;
@@ -13,16 +14,16 @@ import com.hft.strategy.Strategy;
 public final class OrderBookUpdater implements MarketDataListener {
 
     private final OrderBookManager orderBookManager;
-    private final Strategy strategy;
+    private final Long2ObjectHashMap<Strategy[]> strategiesByInstrumentId;
     private final ErrorHandler errorHandler;
 
     public OrderBookUpdater(
             OrderBookManager orderBookManager,
-            Strategy strategy,
+            Long2ObjectHashMap<Strategy[]> strategiesByInstrumentId,
             ErrorHandler errorHandler
     ) {
         this.orderBookManager = Objects.requireNonNull(orderBookManager, "orderBookManager");
-        this.strategy = Objects.requireNonNull(strategy, "strategy");
+        this.strategiesByInstrumentId = Objects.requireNonNull(strategiesByInstrumentId, "strategiesByInstrumentId");
         this.errorHandler = Objects.requireNonNull(errorHandler, "errorHandler");
     }
 
@@ -33,7 +34,7 @@ public final class OrderBookUpdater implements MarketDataListener {
                     instrumentId, sequenceNumber, orderId, price, quantity, toDomainSide(side));
             report(result, instrumentId, orderId);
             if (result == OperationResult.APPLIED) {
-                strategy.onOrderBookUpdate(instrumentId);
+                notifyStrategies(instrumentId);
             }
         } catch (RuntimeException e) {
             errorHandler.onError(e);
@@ -47,7 +48,7 @@ public final class OrderBookUpdater implements MarketDataListener {
             OperationResult result = orderBookManager.modifyOrder(instrumentId, sequenceNumber, orderId, quantity);
             report(result, instrumentId, orderId);
             if (result == OperationResult.APPLIED) {
-                strategy.onOrderBookUpdate(instrumentId);
+                notifyStrategies(instrumentId);
             }
         } catch (RuntimeException e) {
             errorHandler.onError(e);
@@ -60,7 +61,7 @@ public final class OrderBookUpdater implements MarketDataListener {
             OperationResult result = orderBookManager.deleteOrder(instrumentId, sequenceNumber, orderId);
             report(result, instrumentId, orderId);
             if (result == OperationResult.APPLIED) {
-                strategy.onOrderBookUpdate(instrumentId);
+                notifyStrategies(instrumentId);
             }
         } catch (RuntimeException e) {
             errorHandler.onError(e);
@@ -92,7 +93,7 @@ public final class OrderBookUpdater implements MarketDataListener {
             OperationResult result = orderBookManager.endSnapshotSync(instrumentId, sequenceNumber);
             reportSnapshotEnd(result, instrumentId, sequenceNumber);
             if (result == OperationResult.APPLIED) {
-                strategy.onOrderBookUpdate(instrumentId);
+                notifyStrategies(instrumentId);
             }
         } catch (RuntimeException e) {
             errorHandler.onError(e);
@@ -109,6 +110,16 @@ public final class OrderBookUpdater implements MarketDataListener {
     public void onMalformed(int templateId, int length) {
         errorHandler.onError(new IllegalStateException(
                 "Malformed market data message: templateId=" + templateId + ", length=" + length));
+    }
+
+    private void notifyStrategies(long instrumentId) {
+        Strategy[] strategies = strategiesByInstrumentId.get(instrumentId);
+        if (strategies == null) {
+            return;
+        }
+        for (Strategy strategy : strategies) {
+            strategy.onOrderBookUpdate(instrumentId);
+        }
     }
 
     private void report(OperationResult result, long instrumentId, long orderId) {

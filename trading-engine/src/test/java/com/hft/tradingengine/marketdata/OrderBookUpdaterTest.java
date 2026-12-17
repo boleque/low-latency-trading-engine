@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
 
+import org.agrona.collections.Long2ObjectHashMap;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -11,6 +12,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import com.hft.marketdata.sbe.Side;
 import com.hft.orderbook.OperationResult;
 import com.hft.orderbook.OrderBookManager;
+import com.hft.strategy.Strategy;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -30,7 +32,8 @@ public class OrderBookUpdaterTest {
     private final RecordingOrderBookManager manager = new RecordingOrderBookManager();
     private final List<Throwable> errors = new ArrayList<>();
     private final List<Long> updatedInstruments = new ArrayList<>();
-    private final OrderBookUpdater updater = new OrderBookUpdater(manager, updatedInstruments::add, errors::add);
+    private final Long2ObjectHashMap<Strategy[]> strategiesByInstrumentId = strategiesFor(INSTRUMENT_ID, updatedInstruments::add);
+    private final OrderBookUpdater updater = new OrderBookUpdater(manager, strategiesByInstrumentId, errors::add);
 
     @Test
     void shouldForwardOrderAddWithBidSide() {
@@ -118,6 +121,27 @@ public class OrderBookUpdaterTest {
         updater.onSnapshotEnd(INSTRUMENT_ID, SEQUENCE_NUMBER);
 
         assertEquals(List.of(INSTRUMENT_ID, INSTRUMENT_ID, INSTRUMENT_ID, INSTRUMENT_ID), updatedInstruments);
+    }
+
+    @Test
+    void shouldNotifyAllStrategiesOfInstrumentInOrder() {
+        List<String> calls = new ArrayList<>();
+        OrderBookUpdater updater = new OrderBookUpdater(
+                manager,
+                strategiesFor(INSTRUMENT_ID, id -> calls.add("first:" + id), id -> calls.add("second:" + id)),
+                errors::add);
+
+        updater.onOrderDelete(INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID);
+
+        assertEquals(List.of("first:7", "second:7"), calls);
+    }
+
+    @Test
+    void shouldNotNotifyStrategiesOfOtherInstruments() {
+        updater.onOrderDelete(INSTRUMENT_ID + 1, SEQUENCE_NUMBER, ORDER_ID);
+
+        assertTrue(updatedInstruments.isEmpty());
+        assertTrue(errors.isEmpty());
     }
 
     @Test
@@ -210,9 +234,15 @@ public class OrderBookUpdaterTest {
 
     @Test
     void shouldRejectNullArguments() {
-        assertThrows(NullPointerException.class, () -> new OrderBookUpdater(null, updatedInstruments::add, errors::add));
+        assertThrows(NullPointerException.class, () -> new OrderBookUpdater(null, strategiesByInstrumentId, errors::add));
         assertThrows(NullPointerException.class, () -> new OrderBookUpdater(manager, null, errors::add));
-        assertThrows(NullPointerException.class, () -> new OrderBookUpdater(manager, updatedInstruments::add, null));
+        assertThrows(NullPointerException.class, () -> new OrderBookUpdater(manager, strategiesByInstrumentId, null));
+    }
+
+    private static Long2ObjectHashMap<Strategy[]> strategiesFor(long instrumentId, Strategy... strategies) {
+        Long2ObjectHashMap<Strategy[]> strategiesByInstrumentId = new Long2ObjectHashMap<>();
+        strategiesByInstrumentId.put(instrumentId, strategies);
+        return strategiesByInstrumentId;
     }
 
     private static final class RecordingOrderBookManager implements OrderBookManager {

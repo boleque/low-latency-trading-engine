@@ -1,5 +1,8 @@
 package com.hft.tradingengine.marketdata;
 
+import java.util.Arrays;
+import java.util.Objects;
+
 import io.aeron.Subscription;
 import org.agrona.ErrorHandler;
 import org.agrona.collections.Long2ObjectHashMap;
@@ -19,7 +22,7 @@ import com.hft.strategy.Strategy;
 import com.hft.transport.AeronMessageReceiver;
 
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties({MarketDataProperties.class, OrderBookProperties.class})
+@EnableConfigurationProperties({MarketDataProperties.class, OrderBookProperties.class, StrategiesProperties.class})
 public class MarketDataConfiguration {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(MarketDataConfiguration.class);
@@ -38,8 +41,27 @@ public class MarketDataConfiguration {
     }
 
     @Bean
-    public Strategy strategy(OrderBookManager orderBookManager) {
-        return new ImbalanceStrategy(orderBookManager, (instrumentId, direction, strength) -> { });
+    public Long2ObjectHashMap<Strategy[]> strategiesByInstrumentId(
+            OrderBookManager orderBookManager,
+            StrategiesProperties properties) {
+        Long2ObjectHashMap<Strategy[]> strategiesByInstrumentId = new Long2ObjectHashMap<>();
+        if (properties.strategies() == null) {
+            return strategiesByInstrumentId;
+        }
+        for (StrategyConfig config : properties.strategies()) {
+            Strategy strategy = createStrategy(orderBookManager, config);
+            for (long instrumentId : config.instruments()) {
+                Strategy[] strategies = strategiesByInstrumentId.get(instrumentId);
+                if (strategies == null) {
+                    strategiesByInstrumentId.put(instrumentId, new Strategy[] {strategy});
+                } else {
+                    Strategy[] extended = Arrays.copyOf(strategies, strategies.length + 1);
+                    extended[strategies.length] = strategy;
+                    strategiesByInstrumentId.put(instrumentId, extended);
+                }
+            }
+        }
+        return strategiesByInstrumentId;
     }
 
     @Bean
@@ -51,11 +73,11 @@ public class MarketDataConfiguration {
     public MarketDataAgent marketDataAgent(
             AeronResources aeronResources,
             OrderBookManager orderBookManager,
-            Strategy strategy,
+            Long2ObjectHashMap<Strategy[]> strategiesByInstrumentId,
             ErrorHandler marketDataErrorHandler,
             MarketDataProperties properties) {
         MarketDataAdapter adapter = new MarketDataAdapter(
-                new OrderBookUpdater(orderBookManager, strategy, marketDataErrorHandler));
+                new OrderBookUpdater(orderBookManager, strategiesByInstrumentId, marketDataErrorHandler));
         Subscription subscription = aeronResources.aeron()
                 .addSubscription(properties.channel(), properties.streamId());
         return new MarketDataAgent(new AeronMessageReceiver(subscription, adapter), properties.fragmentLimit());
@@ -68,5 +90,16 @@ public class MarketDataConfiguration {
             MarketDataProperties properties) {
         return new MarketDataRunner(new AgentRunner(
                 properties.idleStrategy().create(), marketDataErrorHandler, null, marketDataAgent));
+    }
+
+    private static Strategy createStrategy(OrderBookManager orderBookManager, StrategyConfig config) {
+        Objects.requireNonNull(config.type(), "strategy type");
+        Objects.requireNonNull(config.instruments(), "strategy instruments");
+        return switch (config.type()) {
+            case IMBALANCE -> new ImbalanceStrategy(
+                    orderBookManager,
+                    (instrumentId, direction, strength) -> { },
+                    Objects.requireNonNull(config.imbalance(), "imbalance parameters").threshold());
+        };
     }
 }

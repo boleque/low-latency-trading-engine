@@ -9,3 +9,8 @@ trading-engine:
     order-capacity: 10000
     price-level-capacity: 1000
     linear-search-levels: 8
+  strategies:
+    - type: imbalance
+      instruments: [1]
+      imbalance:
+        threshold: 0.6
