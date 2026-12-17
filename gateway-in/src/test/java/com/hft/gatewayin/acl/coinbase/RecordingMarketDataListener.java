@@ -5,9 +5,9 @@ import java.util.List;
 
 import com.hft.marketdata.MarketDataListener;
 
-final class RecordingMarketDataListener implements MarketDataListener {
+public final class RecordingMarketDataListener implements MarketDataListener {
 
-    final List<List<Object>> calls = new ArrayList<>();
+    public final List<List<Object>> calls = new ArrayList<>();
 
     @Override
     public void onOrderAdd(long instrumentId, long sequenceNumber, long orderId,
