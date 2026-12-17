@@ -52,6 +52,11 @@
             <version>${project.version}</version>
         </dependency>
         <dependency>
+            <groupId>com.hft</groupId>
+            <artifactId>strategy</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
             <groupId>io.aeron</groupId>
             <artifactId>aeron-driver</artifactId>
             <version>${aeron.version}</version>

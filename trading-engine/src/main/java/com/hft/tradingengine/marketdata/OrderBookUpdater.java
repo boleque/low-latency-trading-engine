@@ -8,22 +8,33 @@ import com.hft.marketdata.MarketDataListener;
 import com.hft.marketdata.sbe.Side;
 import com.hft.orderbook.OperationResult;
 import com.hft.orderbook.OrderBookManager;
+import com.hft.strategy.Strategy;
 
 public final class OrderBookUpdater implements MarketDataListener {
 
     private final OrderBookManager orderBookManager;
+    private final Strategy strategy;
     private final ErrorHandler errorHandler;
 
-    public OrderBookUpdater(OrderBookManager orderBookManager, ErrorHandler errorHandler) {
+    public OrderBookUpdater(
+            OrderBookManager orderBookManager,
+            Strategy strategy,
+            ErrorHandler errorHandler
+    ) {
         this.orderBookManager = Objects.requireNonNull(orderBookManager, "orderBookManager");
+        this.strategy = Objects.requireNonNull(strategy, "strategy");
         this.errorHandler = Objects.requireNonNull(errorHandler, "errorHandler");
     }
 
     @Override
     public void onOrderAdd(long instrumentId, long sequenceNumber, long orderId, Side side, long price, long quantity) {
         try {
-            report(orderBookManager.addOrder(instrumentId, sequenceNumber, orderId, price, quantity, toDomainSide(side)),
-                    instrumentId, orderId);
+            OperationResult result = orderBookManager.addOrder(
+                    instrumentId, sequenceNumber, orderId, price, quantity, toDomainSide(side));
+            report(result, instrumentId, orderId);
+            if (result == OperationResult.APPLIED) {
+                strategy.onOrderBookUpdate(instrumentId);
+            }
         } catch (RuntimeException e) {
             errorHandler.onError(e);
         }
