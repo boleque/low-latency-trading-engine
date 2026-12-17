@@ -18,6 +18,7 @@
         <module>order-book</module>
         <module>strategy</module>
         <module>trading-engine</module>
+        <module>gateway-in</module>
     </modules>
 
     <properties>
