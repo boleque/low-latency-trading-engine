@@ -47,6 +47,7 @@ public class DefaultOrderBookManager implements OrderBookManager {
         if (context.getState() != OrderBookState.SYNC_IN_PROGRESS) {
             if (context.getState() == OrderBookState.LIVE) {
                 context.setState(OrderBookState.OUT_OF_SYNC);
+                return OperationResult.INVALID_STATE;
             }
             return OperationResult.IGNORED;
         }
@@ -67,30 +68,32 @@ public class DefaultOrderBookManager implements OrderBookManager {
     }
 
     @Override
-    public void endSnapshotSync(long instrumentId, long sequenceNumber) {
+    public OperationResult endSnapshotSync(long instrumentId, long sequenceNumber) {
         OrderBookContext context = contextsByInstrumentId.get(instrumentId);
         if (context == null) {
-            return;
+            return OperationResult.IGNORED;
         }
 
         if (context.getState() != OrderBookState.SYNC_IN_PROGRESS) {
             if (context.getState() == OrderBookState.LIVE) {
                 context.setState(OrderBookState.OUT_OF_SYNC);
+                return OperationResult.INVALID_STATE;
             }
-            return;
+            return OperationResult.IGNORED;
         }
 
         if (sequenceNumber != context.getLastSequenceNumber()) {
             context.setState(OrderBookState.OUT_OF_SYNC);
-            return;
+            return OperationResult.SEQUENCE_MISMATCH;
         }
 
         if (context.getOrderBook().getTotalOrderCount() != context.getExpectedOrderCount()) {
             context.setState(OrderBookState.OUT_OF_SYNC);
-            return;
+            return OperationResult.ORDER_COUNT_MISMATCH;
         }
 
         context.setState(OrderBookState.LIVE);
+        return OperationResult.APPLIED;
     }
 
     // Incremental updates
@@ -109,8 +112,9 @@ public class DefaultOrderBookManager implements OrderBookManager {
             return OperationResult.IGNORED;
         }
 
-        if (!canApplyIncrementalUpdate(context, sequenceNumber)) {
-            return OperationResult.IGNORED;
+        OperationResult rejection = rejectIncrementalUpdate(context, sequenceNumber);
+        if (rejection != null) {
+            return rejection;
         }
 
         OperationResult result;
@@ -137,8 +141,9 @@ public class DefaultOrderBookManager implements OrderBookManager {
             return OperationResult.IGNORED;
         }
 
-        if (!canApplyIncrementalUpdate(context, sequenceNumber)) {
-            return OperationResult.IGNORED;
+        OperationResult rejection = rejectIncrementalUpdate(context, sequenceNumber);
+        if (rejection != null) {
+            return rejection;
         }
 
         OperationResult result = context.getOrderBook().modifyOrder(orderId, newQuantity);
@@ -156,8 +161,9 @@ public class DefaultOrderBookManager implements OrderBookManager {
             return OperationResult.IGNORED;
         }
 
-        if (!canApplyIncrementalUpdate(context, sequenceNumber)) {
-            return OperationResult.IGNORED;
+        OperationResult rejection = rejectIncrementalUpdate(context, sequenceNumber);
+        if (rejection != null) {
+            return rejection;
         }
 
         OperationResult result = context.getOrderBook().deleteOrder(orderId);
@@ -178,30 +184,30 @@ public class DefaultOrderBookManager implements OrderBookManager {
         return OperationResult.APPLIED;
     }
 
-    private boolean canApplyIncrementalUpdate(
+    private OperationResult rejectIncrementalUpdate(
         OrderBookContext context,
         long sequenceNumber
     ) {
         if (context.getState() == OrderBookState.SYNC_IN_PROGRESS) {
             context.setState(OrderBookState.OUT_OF_SYNC);
-            return false;
+            return OperationResult.INVALID_STATE;
         }
 
         if (context.getState() != OrderBookState.LIVE) {
-            return false;
+            return OperationResult.IGNORED;
         }
 
         long lastSequenceNumber = context.getLastSequenceNumber();
 
         if (sequenceNumber <= lastSequenceNumber) {
-            return false;
+            return OperationResult.IGNORED;
         }
 
         if (sequenceNumber != lastSequenceNumber + 1) {
             context.setState(OrderBookState.OUT_OF_SYNC);
-            return false;
+            return OperationResult.SEQUENCE_MISMATCH;
         }
 
-        return true;
+        return null;
     }
 }
