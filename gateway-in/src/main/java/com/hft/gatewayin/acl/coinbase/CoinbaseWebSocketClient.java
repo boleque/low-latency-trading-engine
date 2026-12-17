@@ -6,6 +6,7 @@ import java.net.http.WebSocket;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -35,7 +36,15 @@ public final class CoinbaseWebSocketClient implements WebSocket.Listener {
     }
 
     public CompletableFuture<WebSocket> connect(HttpClient httpClient, URI uri) {
-        return httpClient.newWebSocketBuilder().buildAsync(uri, this);
+        return httpClient.newWebSocketBuilder().buildAsync(uri, this)
+                .whenComplete((webSocket, failure) -> {
+                    if (failure != null) {
+                        error = failure instanceof CompletionException && failure.getCause() != null
+                                ? failure.getCause()
+                                : failure;
+                        closed = true;
+                    }
+                });
     }
 
     @Override

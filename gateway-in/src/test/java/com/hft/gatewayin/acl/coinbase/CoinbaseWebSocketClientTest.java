@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class CoinbaseWebSocketClientTest {
@@ -60,6 +61,15 @@ public class CoinbaseWebSocketClientTest {
         assertEquals("first", queue.poll());
         assertEquals("second", queue.poll());
         assertEquals(3, webSocket.requested);
+    }
+
+    @Test
+    void shouldMarkClosedWhenConnectionCannotBeOpened() {
+        Throwable failure = assertThrows(Exception.class, () -> client.connect(
+                java.net.http.HttpClient.newHttpClient(), java.net.URI.create("ws://localhost:1")).join());
+
+        assertTrue(client.isClosed());
+        assertSame(failure.getCause(), client.error());
     }
 
     @Test
