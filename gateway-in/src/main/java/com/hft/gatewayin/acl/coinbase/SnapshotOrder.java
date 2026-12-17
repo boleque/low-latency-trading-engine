@@ -1,4 +1,4 @@
-package com.hft.gatewayin.coinbase;
+package com.hft.gatewayin.acl.coinbase;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;

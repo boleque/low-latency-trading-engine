@@ -1,4 +1,4 @@
-package com.hft.gatewayin.coinbase;
+package com.hft.gatewayin.acl.coinbase;
 
 import java.util.List;
 
