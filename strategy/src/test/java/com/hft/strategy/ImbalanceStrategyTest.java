@@ -1,0 +1,97 @@
+package com.hft.strategy;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import org.agrona.collections.Long2ObjectHashMap;
+import org.junit.jupiter.api.Test;
+
+import com.hft.orderbook.DefaultOrderBookManager;
+import com.hft.orderbook.OnHeapOrderBook;
+import com.hft.orderbook.OrderBookManager;
+import com.hft.orderbook.Side;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+public class ImbalanceStrategyTest {
+
+    private static final long INSTRUMENT_ID = 7L;
+    private static final long SEQUENCE_NUMBER = 1L;
+    private static final double THRESHOLD = 0.6;
+
+    private final OrderBookManager orderBookManager = new DefaultOrderBookManager(
+            () -> new OnHeapOrderBook(16, 16, 8), new Long2ObjectHashMap<>());
+    private final List<Signal> signals = new ArrayList<>();
+    private final ImbalanceStrategy strategy = new ImbalanceStrategy(
+            orderBookManager,
+            (instrumentId, direction, strength) -> signals.add(new Signal(instrumentId, direction, strength)),
+            THRESHOLD);
+
+    @Test
+    void shouldSignalBuyWhenBidSideDominates() {
+        liveBook(900, 100);
+
+        strategy.onOrderBookUpdate(INSTRUMENT_ID);
+
+        assertEquals(List.of(new Signal(INSTRUMENT_ID, Direction.BUY, 0.8)), signals);
+    }
+
+    @Test
+    void shouldSignalSellWhenAskSideDominates() {
+        liveBook(100, 900);
+
+        strategy.onOrderBookUpdate(INSTRUMENT_ID);
+
+        assertEquals(List.of(new Signal(INSTRUMENT_ID, Direction.SELL, -0.8)), signals);
+    }
+
+    @Test
+    void shouldNotSignalWhenImbalanceIsWithinThreshold() {
+        liveBook(500, 500);
+
+        strategy.onOrderBookUpdate(INSTRUMENT_ID);
+
+        assertTrue(signals.isEmpty());
+    }
+
+    @Test
+    void shouldNotSignalWhenImbalanceEqualsThreshold() {
+        liveBook(800, 200);
+
+        strategy.onOrderBookUpdate(INSTRUMENT_ID);
+
+        assertTrue(signals.isEmpty());
+    }
+
+    @Test
+    void shouldNotSignalWhenOneSideIsEmpty() {
+        liveBook(900, 0);
+
+        strategy.onOrderBookUpdate(INSTRUMENT_ID);
+
+        assertTrue(signals.isEmpty());
+    }
+
+    @Test
+    void shouldNotSignalForUnknownInstrument() {
+        strategy.onOrderBookUpdate(INSTRUMENT_ID);
+
+        assertTrue(signals.isEmpty());
+    }
+
+    private void liveBook(long bidQuantity, long askQuantity) {
+        long orderCount = (bidQuantity > 0 ? 1 : 0) + (askQuantity > 0 ? 1 : 0);
+        orderBookManager.startSnapshotSync(INSTRUMENT_ID, SEQUENCE_NUMBER, orderCount);
+        if (bidQuantity > 0) {
+            orderBookManager.addSnapshot(INSTRUMENT_ID, 1L, 100L, bidQuantity, Side.BID);
+        }
+        if (askQuantity > 0) {
+            orderBookManager.addSnapshot(INSTRUMENT_ID, 2L, 101L, askQuantity, Side.ASK);
+        }
+        orderBookManager.endSnapshotSync(INSTRUMENT_ID, SEQUENCE_NUMBER);
+    }
+
+    private record Signal(long instrumentId, Direction direction, double strength) {
+    }
+}
