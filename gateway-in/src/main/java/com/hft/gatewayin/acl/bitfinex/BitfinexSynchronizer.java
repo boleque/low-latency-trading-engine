@@ -11,6 +11,7 @@ import com.hft.gatewayin.metrics.GatewayMetrics;
 public final class BitfinexSynchronizer {
 
     private static final long NOT_TRACKING = 0;
+    private static final String CONF_OK = "OK";
 
     private final Map<String, BitfinexTranslator> translatorsBySymbol;
     private final AtomicBoolean snapshotRequested;
@@ -30,6 +31,7 @@ public final class BitfinexSynchronizer {
     public void onMessage(BitfinexMessage message) {
         switch (message) {
             case SubscribedEvent subscribed -> onSubscribed(subscribed);
+            case ConfEvent conf -> onConf(conf);
             case BookSnapshot snapshot -> {
                 String symbol = accept(snapshot.chanId(), snapshot.sequence());
                 if (symbol != null) {
@@ -53,6 +55,13 @@ public final class BitfinexSynchronizer {
         symbolsByChanId.clear();
         lastSequence = NOT_TRACKING;
         snapshotRequested.set(true);
+    }
+
+    private void onConf(ConfEvent conf) {
+        if (!CONF_OK.equals(conf.status()) || (conf.flags() & BitfinexWebSocketClient.SEQUENCE_FLAG) == 0) {
+            throw new IllegalStateException(
+                    "Bitfinex sequence numbers not enabled: status=" + conf.status() + ", flags=" + conf.flags());
+        }
     }
 
     private void onSubscribed(SubscribedEvent subscribed) {

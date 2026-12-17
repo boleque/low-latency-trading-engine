@@ -18,7 +18,9 @@ import com.hft.gatewayin.metrics.GatewayMetrics;
 
 public final class BitfinexWebSocketClient implements WebSocket.Listener {
 
-    private static final String CONF_MESSAGE = "{\"event\":\"conf\",\"flags\":65536}";
+    static final long SEQUENCE_FLAG = 65536;
+
+    private static final String CONF_MESSAGE = "{\"event\":\"conf\",\"flags\":" + SEQUENCE_FLAG + "}";
     private static final String SUBSCRIBE_MESSAGE =
             "{\"event\":\"subscribe\",\"channel\":\"book\",\"symbol\":\"%s\",\"prec\":\"R0\",\"len\":\"%d\"}";
 

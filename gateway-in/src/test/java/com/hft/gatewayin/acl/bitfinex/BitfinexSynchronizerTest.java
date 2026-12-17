@@ -118,6 +118,23 @@ public class BitfinexSynchronizerTest {
     }
 
     @Test
+    void shouldAcceptConfWithSequenceNumbers() {
+        synchronizer.onMessage(new ConfEvent("OK", 65536L));
+
+        verifyNoInteractions(listener);
+    }
+
+    @Test
+    void shouldRejectFailedConf() {
+        assertThrows(IllegalStateException.class, () -> synchronizer.onMessage(new ConfEvent("FAILED", 65536L)));
+    }
+
+    @Test
+    void shouldRejectConfWithoutSequenceNumbers() {
+        assertThrows(IllegalStateException.class, () -> synchronizer.onMessage(new ConfEvent("OK", 0L)));
+    }
+
+    @Test
     void shouldRejectUnknownSymbol() {
         assertThrows(IllegalStateException.class,
                 () -> synchronizer.onMessage(new SubscribedEvent(CHAN_ID, "tETHUSD")));
