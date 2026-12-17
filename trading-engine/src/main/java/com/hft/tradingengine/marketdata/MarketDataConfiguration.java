@@ -14,6 +14,8 @@ import com.hft.marketdata.MarketDataAdapter;
 import com.hft.orderbook.OnHeapOrderBook;
 import com.hft.orderbook.DefaultOrderBookManager;
 import com.hft.orderbook.OrderBookManager;
+import com.hft.strategy.ImbalanceStrategy;
+import com.hft.strategy.Strategy;
 import com.hft.transport.AeronMessageReceiver;
 
 @Configuration(proxyBeanMethods = false)
@@ -36,6 +38,11 @@ public class MarketDataConfiguration {
     }
 
     @Bean
+    public Strategy strategy(OrderBookManager orderBookManager) {
+        return new ImbalanceStrategy(orderBookManager, (instrumentId, direction, strength) -> { });
+    }
+
+    @Bean
     public ErrorHandler marketDataErrorHandler() {
         return throwable -> LOGGER.error("Market data processing failed", throwable);
     }
@@ -44,10 +51,11 @@ public class MarketDataConfiguration {
     public MarketDataAgent marketDataAgent(
             AeronResources aeronResources,
             OrderBookManager orderBookManager,
+            Strategy strategy,
             ErrorHandler marketDataErrorHandler,
             MarketDataProperties properties) {
         MarketDataAdapter adapter = new MarketDataAdapter(
-                new OrderBookUpdater(orderBookManager, marketDataErrorHandler));
+                new OrderBookUpdater(orderBookManager, strategy, marketDataErrorHandler));
         Subscription subscription = aeronResources.aeron()
                 .addSubscription(properties.channel(), properties.streamId());
         return new MarketDataAgent(new AeronMessageReceiver(subscription, adapter), properties.fragmentLimit());

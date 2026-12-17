@@ -27,7 +27,8 @@ public class OrderBookUpdaterTest {
 
     private final RecordingOrderBookManager manager = new RecordingOrderBookManager();
     private final List<Throwable> errors = new ArrayList<>();
-    private final OrderBookUpdater updater = new OrderBookUpdater(manager, errors::add);
+    private final List<Long> updatedInstruments = new ArrayList<>();
+    private final OrderBookUpdater updater = new OrderBookUpdater(manager, updatedInstruments::add, errors::add);
 
     @Test
     void shouldForwardOrderAddWithBidSide() {
@@ -163,8 +164,9 @@ public class OrderBookUpdaterTest {
 
     @Test
     void shouldRejectNullArguments() {
-        assertThrows(NullPointerException.class, () -> new OrderBookUpdater(null, errors::add));
-        assertThrows(NullPointerException.class, () -> new OrderBookUpdater(manager, null));
+        assertThrows(NullPointerException.class, () -> new OrderBookUpdater(null, updatedInstruments::add, errors::add));
+        assertThrows(NullPointerException.class, () -> new OrderBookUpdater(manager, null, errors::add));
+        assertThrows(NullPointerException.class, () -> new OrderBookUpdater(manager, updatedInstruments::add, null));
     }
 
     private static final class RecordingOrderBookManager implements OrderBookManager {
