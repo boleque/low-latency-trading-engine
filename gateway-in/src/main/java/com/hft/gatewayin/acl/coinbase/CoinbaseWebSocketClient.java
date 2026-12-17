@@ -8,11 +8,12 @@ import java.util.Objects;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executor;
-import java.util.concurrent.atomic.AtomicLong;
 
 import org.agrona.ErrorHandler;
 import org.agrona.concurrent.EpochClock;
 import org.agrona.concurrent.OneToOneConcurrentArrayQueue;
+
+import com.hft.gatewayin.metrics.GatewayMetrics;
 
 public final class CoinbaseWebSocketClient implements WebSocket.Listener {
 
@@ -25,9 +26,10 @@ public final class CoinbaseWebSocketClient implements WebSocket.Listener {
     private final Executor reconnectExecutor;
     private final ErrorHandler errorHandler;
     private final StringBuilder fragments = new StringBuilder();
-    private final AtomicLong droppedMessages = new AtomicLong();
+    private final GatewayMetrics metrics;
     private volatile WebSocket webSocket;
     private volatile boolean stopped;
+    private volatile long lastMessageTime;
 
     public CoinbaseWebSocketClient(
             OneToOneConcurrentArrayQueue<String> queue,
@@ -37,7 +39,8 @@ public final class CoinbaseWebSocketClient implements WebSocket.Listener {
             HttpClient httpClient,
             URI uri,
             Executor reconnectExecutor,
-            ErrorHandler errorHandler) {
+            ErrorHandler errorHandler,
+            GatewayMetrics metrics) {
         this.queue = Objects.requireNonNull(queue, "queue");
         this.productIds = List.copyOf(productIds);
         this.credentials = Objects.requireNonNull(credentials, "credentials");
@@ -46,9 +49,13 @@ public final class CoinbaseWebSocketClient implements WebSocket.Listener {
         this.uri = Objects.requireNonNull(uri, "uri");
         this.reconnectExecutor = Objects.requireNonNull(reconnectExecutor, "reconnectExecutor");
         this.errorHandler = Objects.requireNonNull(errorHandler, "errorHandler");
+        this.lastMessageTime = clock.time();
+        this.metrics = Objects.requireNonNull(metrics, "metrics");
+        metrics.monitorWebSocket(this::isConnected, this::idleSeconds);
     }
 
     public void start() {
+        lastMessageTime = clock.time();
         connect();
     }
 
@@ -76,8 +83,9 @@ public final class CoinbaseWebSocketClient implements WebSocket.Listener {
     public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
         fragments.append(data);
         if (last) {
+            lastMessageTime = clock.time();
             if (!queue.offer(fragments.toString())) {
-                droppedMessages.incrementAndGet();
+                metrics.messageDropped();
             }
             fragments.setLength(0);
         }
@@ -96,8 +104,8 @@ public final class CoinbaseWebSocketClient implements WebSocket.Listener {
         reconnect(error);
     }
 
-    public long droppedMessages() {
-        return droppedMessages.get();
+    public boolean isConnected() {
+        return webSocket != null && !stopped;
     }
 
     private void connect() {
@@ -118,6 +126,10 @@ public final class CoinbaseWebSocketClient implements WebSocket.Listener {
         }
         errorHandler.onError(new IllegalStateException("Coinbase websocket closed", cause));
         reconnectExecutor.execute(this::reconnectIfRunning);
+    }
+
+    private double idleSeconds() {
+        return (clock.time() - lastMessageTime) / 1000.0;
     }
 
     private void reconnectIfRunning() {

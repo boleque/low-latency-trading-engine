@@ -4,9 +4,11 @@ import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Queue;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 
+import com.hft.gatewayin.metrics.GatewayMetrics;
 import com.hft.marketdata.MarketDataListener;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -34,7 +36,9 @@ public class CoinbaseSynchronizerTest {
                 }
                 return snapshot;
             },
-            new CoinbaseTranslator(INSTRUMENT_ID, listener));
+            new CoinbaseTranslator(INSTRUMENT_ID, listener),
+            PRODUCT_ID,
+            new GatewayMetrics(new SimpleMeterRegistry(), List.of(PRODUCT_ID)));
 
     @Test
     void shouldLoadSnapshotOnFirstMessageAndDropMessagesAlreadyInSnapshot() {

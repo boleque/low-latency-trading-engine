@@ -14,6 +14,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hft.gatewayin.acl.coinbase.CoinbaseMessage;
 import com.hft.gatewayin.acl.coinbase.CoinbaseSynchronizer;
 import com.hft.gatewayin.acl.coinbase.RequestThrottledException;
+import com.hft.gatewayin.metrics.GatewayMetrics;
 
 public final class GatewayAgent implements Agent {
 
@@ -33,7 +34,8 @@ public final class GatewayAgent implements Agent {
             Map<String, CoinbaseSynchronizer> synchronizersByProductId,
             BooleanSupplier engineConnected,
             int drainLimit,
-            ErrorHandler errorHandler) {
+            ErrorHandler errorHandler,
+            GatewayMetrics metrics) {
         this.queue = Objects.requireNonNull(queue, "queue");
         this.objectMapper = Objects.requireNonNull(objectMapper, "objectMapper");
         this.synchronizersByProductId = Map.copyOf(synchronizersByProductId);
@@ -43,6 +45,8 @@ public final class GatewayAgent implements Agent {
         }
         this.drainLimit = drainLimit;
         this.errorHandler = Objects.requireNonNull(errorHandler, "errorHandler");
+        metrics.monitorQueue(queue);
+        metrics.monitorEngineConnection(engineConnected);
     }
 
     @Override

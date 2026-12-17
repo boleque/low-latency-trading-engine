@@ -7,6 +7,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 import io.aeron.Publication;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.agrona.ErrorHandler;
 import org.agrona.concurrent.AgentRunner;
 import org.agrona.concurrent.OneToOneConcurrentArrayQueue;
@@ -26,6 +27,7 @@ import com.hft.gatewayin.acl.coinbase.CoinbaseSynchronizer;
 import com.hft.gatewayin.acl.coinbase.CoinbaseTranslator;
 import com.hft.gatewayin.acl.coinbase.CoinbaseWebSocketClient;
 import com.hft.gatewayin.marketdata.PublishingMarketDataListener;
+import com.hft.gatewayin.metrics.GatewayMetrics;
 import com.hft.marketdata.MarketDataListener;
 import com.hft.marketdata.MarketDataPublisher;
 
@@ -56,6 +58,11 @@ public class GatewayConfiguration {
     }
 
     @Bean
+    public GatewayMetrics gatewayMetrics(MeterRegistry meterRegistry, CoinbaseProperties properties) {
+        return new GatewayMetrics(meterRegistry, properties.productIds());
+    }
+
+    @Bean
     public OneToOneConcurrentArrayQueue<String> marketDataQueue(MarketDataProperties properties) {
         return new OneToOneConcurrentArrayQueue<>(properties.queueCapacity());
     }
@@ -70,6 +77,7 @@ public class GatewayConfiguration {
     public CoinbaseWebSocketClient coinbaseWebSocketClient(
             OneToOneConcurrentArrayQueue<String> marketDataQueue,
             ErrorHandler gatewayErrorHandler,
+            GatewayMetrics gatewayMetrics,
             CoinbaseProperties properties) {
         return new CoinbaseWebSocketClient(
                 marketDataQueue,
@@ -79,7 +87,8 @@ public class GatewayConfiguration {
                 HttpClient.newHttpClient(),
                 properties.websocketUrl(),
                 CompletableFuture.delayedExecutor(properties.reconnectDelay().toMillis(), TimeUnit.MILLISECONDS),
-                gatewayErrorHandler);
+                gatewayErrorHandler,
+                gatewayMetrics);
     }
 
     @Bean
@@ -94,6 +103,7 @@ public class GatewayConfiguration {
             CoinbaseRestClient coinbaseRestClient,
             ObjectMapper objectMapper,
             ErrorHandler gatewayErrorHandler,
+            GatewayMetrics gatewayMetrics,
             CoinbaseProperties coinbaseProperties,
             MarketDataProperties marketDataProperties) {
         MarketDataListener listener = new PublishingMarketDataListener(
@@ -103,7 +113,9 @@ public class GatewayConfiguration {
         for (ProductMapping product : coinbaseProperties.products()) {
             synchronizersByProductId.put(product.productId(), new CoinbaseSynchronizer(
                     () -> coinbaseRestClient.fetchSnapshot(product.productId()),
-                    new CoinbaseTranslator(product.instrumentId(), listener)));
+                    new CoinbaseTranslator(product.instrumentId(), listener),
+                    product.productId(),
+                    gatewayMetrics));
         }
 
         return new GatewayAgent(
@@ -112,7 +124,8 @@ public class GatewayConfiguration {
                 synchronizersByProductId,
                 marketDataPublication::isConnected,
                 marketDataProperties.drainLimit(),
-                gatewayErrorHandler);
+                gatewayErrorHandler,
+                gatewayMetrics);
     }
 
     @Bean
