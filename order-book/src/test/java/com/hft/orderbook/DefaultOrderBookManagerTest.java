@@ -398,6 +398,23 @@ public class DefaultOrderBookManagerTest {
 
     @ParameterizedTest
     @EnumSource(value = Operation.class, names = {"ADD", "ADD_SNAPSHOT"})
+    void shouldRejectNullPriceAndMarkOutOfSync(Operation operation) {
+        startSnapshotWithOrders();
+        if (operation == Operation.ADD) {
+            orderBookManager.endSnapshotSync(INSTRUMENT_ID, SEQUENCE_NUMBER);
+        }
+
+        OperationResult result = operation == Operation.ADD
+                ? orderBookManager.addOrder(INSTRUMENT_ID, SEQUENCE_NUMBER + 1, NEW_ORDER_ID, NULL_PRICE, QUANTITY, Side.BID)
+                : orderBookManager.addSnapshot(INSTRUMENT_ID, NEW_ORDER_ID, NULL_PRICE, QUANTITY, Side.BID);
+
+        assertEquals(OperationResult.INVALID_PRICE, result);
+        assertOutOfSyncWithoutApplyingUpdate();
+        assertNewOrderAbsent();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Operation.class, names = {"ADD", "ADD_SNAPSHOT"})
     void shouldRejectNullSideAndMarkOutOfSync(Operation operation) {
         startSnapshotWithOrders();
         if (operation == Operation.ADD) {

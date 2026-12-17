@@ -100,6 +100,10 @@ public final class OnHeapOrderBook implements OrderBook {
             return OperationResult.INVALID_QUANTITY;
         }
 
+        if (price == NULL_PRICE) {
+            return OperationResult.INVALID_PRICE;
+        }
+
         PriceLevel priceLevel = priceLevels.find(price);
         if (priceLevel == null) {
             priceLevel = acquirePriceLevel(price);

@@ -85,6 +85,16 @@ public class OnHeapOrderBookTest {
         assertEquals(OperationResult.INVALID_QUANTITY, orderBook.addOrder(ORDER_ID, PRICE, -QUANTITY, Side.BID));
     }
 
+    @ParameterizedTest
+    @EnumSource(Side.class)
+    void shouldReturnInvalidPriceWhenPriceIsNullPrice(Side side) {
+        assertAll(
+                () -> assertEquals(OperationResult.INVALID_PRICE, orderBook.addOrder(ORDER_ID, NULL_PRICE, QUANTITY, side)),
+                () -> assertFalse(orderBook.containsOrder(ORDER_ID)),
+                () -> assertEquals(0, orderBook.getDepth(side))
+        );
+    }
+
     @Test
     void shouldRejectNullSideWithoutAddingOrder() {
         assertAll(
