@@ -8,17 +8,23 @@ import java.util.Queue;
 
 import org.agrona.concurrent.OneToOneConcurrentArrayQueue;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hft.gatewayin.acl.coinbase.CoinbaseSynchronizer;
 import com.hft.gatewayin.acl.coinbase.CoinbaseTranslator;
 import com.hft.gatewayin.acl.coinbase.OrderBookSnapshot;
-import com.hft.gatewayin.acl.coinbase.RecordingMarketDataListener;
 import com.hft.gatewayin.acl.coinbase.RequestThrottledException;
+import com.hft.marketdata.MarketDataListener;
 import com.hft.marketdata.sbe.Side;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 public class GatewayAgentTest {
 
@@ -26,7 +32,7 @@ public class GatewayAgentTest {
     private static final long SECOND = 1_000_000_000L;
 
     private final OneToOneConcurrentArrayQueue<String> queue = new OneToOneConcurrentArrayQueue<>(64);
-    private final RecordingMarketDataListener published = new RecordingMarketDataListener();
+    private final MarketDataListener published = mock(MarketDataListener.class);
     private final Queue<OrderBookSnapshot> snapshots = new ArrayDeque<>();
     private final List<Throwable> errors = new ArrayList<>();
     private int snapshotRequests;
@@ -48,11 +54,11 @@ public class GatewayAgentTest {
 
         agent.doWork();
 
-        assertEquals(List.of(
-                List.of("snapshotStart", INSTRUMENT_ID, 0L, 0L),
-                List.of("snapshotEnd", INSTRUMENT_ID, 0L),
-                List.of("orderAdd", INSTRUMENT_ID, 1L, 1L, Side.BID, 10_000_000_000L, 100_000_000L)),
-                published.calls);
+        InOrder inOrder = inOrder(published);
+        inOrder.verify(published).onSnapshotStart(INSTRUMENT_ID, 0L, 0L);
+        inOrder.verify(published).onSnapshotEnd(INSTRUMENT_ID, 0L);
+        inOrder.verify(published).onOrderAdd(INSTRUMENT_ID, 1L, 1L, Side.BID, 10_000_000_000L, 100_000_000L);
+        verifyNoMoreInteractions(published);
         assertTrue(errors.isEmpty());
     }
 
@@ -65,7 +71,7 @@ public class GatewayAgentTest {
 
         assertEquals(1, errors.size());
         assertEquals("Coinbase error: Failed to subscribe, reason: invalid signature", errors.get(0).getMessage());
-        assertTrue(published.calls.isEmpty());
+        verifyNoInteractions(published);
     }
 
     @Test
@@ -79,7 +85,11 @@ public class GatewayAgentTest {
 
         assertEquals(2, errors.size());
         assertEquals("Unknown Coinbase product: ETH-USD", errors.get(1).getMessage());
-        assertEquals(3, published.calls.size());
+        InOrder inOrder = inOrder(published);
+        inOrder.verify(published).onSnapshotStart(INSTRUMENT_ID, 0L, 0L);
+        inOrder.verify(published).onSnapshotEnd(INSTRUMENT_ID, 0L);
+        inOrder.verify(published).onOrderAdd(INSTRUMENT_ID, 1L, 1L, Side.BID, 10_000_000_000L, 100_000_000L);
+        verifyNoMoreInteractions(published);
     }
 
     @Test
@@ -91,7 +101,7 @@ public class GatewayAgentTest {
 
         assertEquals(2, snapshotRequests);
         assertTrue(errors.isEmpty());
-        assertTrue(published.calls.isEmpty());
+        verifyNoInteractions(published);
     }
 
     @Test
@@ -100,24 +110,24 @@ public class GatewayAgentTest {
         snapshots.add(new OrderBookSnapshot(110L, List.of(), List.of()));
         queue.offer(open(101L, "a"));
         agent.doWork();
-        published.calls.clear();
+        clearInvocations(published);
 
         engineConnected = false;
         queue.offer(open(102L, "b"));
         agent.doWork();
         assertTrue(queue.isEmpty());
-        assertTrue(published.calls.isEmpty());
+        verifyNoInteractions(published);
 
         engineConnected = true;
         queue.offer(open(111L, "c"));
         agent.doWork();
 
         assertEquals(2, snapshotRequests);
-        assertEquals(List.of(
-                List.of("snapshotStart", INSTRUMENT_ID, 0L, 0L),
-                List.of("snapshotEnd", INSTRUMENT_ID, 0L),
-                List.of("orderAdd", INSTRUMENT_ID, 1L, 2L, Side.BID, 10_000_000_000L, 100_000_000L)),
-                published.calls);
+        InOrder inOrder = inOrder(published);
+        inOrder.verify(published).onSnapshotStart(INSTRUMENT_ID, 0L, 0L);
+        inOrder.verify(published).onSnapshotEnd(INSTRUMENT_ID, 0L);
+        inOrder.verify(published).onOrderAdd(INSTRUMENT_ID, 1L, 2L, Side.BID, 10_000_000_000L, 100_000_000L);
+        verifyNoMoreInteractions(published);
     }
 
     private OrderBookSnapshot nextSnapshot() {
