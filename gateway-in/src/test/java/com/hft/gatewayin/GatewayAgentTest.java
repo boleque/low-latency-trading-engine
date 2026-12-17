@@ -1,10 +1,7 @@
 package com.hft.gatewayin;
 
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.ArrayDeque;
-import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Queue;
@@ -13,34 +10,27 @@ import org.agrona.concurrent.OneToOneConcurrentArrayQueue;
 import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.hft.gatewayin.acl.coinbase.CoinbaseCredentials;
 import com.hft.gatewayin.acl.coinbase.CoinbaseSynchronizer;
 import com.hft.gatewayin.acl.coinbase.CoinbaseTranslator;
-import com.hft.gatewayin.acl.coinbase.CoinbaseWebSocketClient;
 import com.hft.gatewayin.acl.coinbase.OrderBookSnapshot;
 import com.hft.gatewayin.acl.coinbase.RecordingMarketDataListener;
 import com.hft.gatewayin.acl.coinbase.RequestThrottledException;
 import com.hft.marketdata.sbe.Side;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class GatewayAgentTest {
 
     private static final long INSTRUMENT_ID = 7L;
     private static final long SECOND = 1_000_000_000L;
-    private static final CoinbaseCredentials CREDENTIALS = new CoinbaseCredentials(
-            "key", Base64.getEncoder().encodeToString("secret".getBytes(StandardCharsets.UTF_8)), "passphrase");
 
     private final OneToOneConcurrentArrayQueue<String> queue = new OneToOneConcurrentArrayQueue<>(64);
     private final RecordingMarketDataListener published = new RecordingMarketDataListener();
     private final Queue<OrderBookSnapshot> snapshots = new ArrayDeque<>();
-    private final List<CoinbaseWebSocketClient> clients = new ArrayList<>();
     private final List<Throwable> errors = new ArrayList<>();
     private int snapshotRequests;
     private boolean engineConnected = true;
-    private long now;
 
     private final GatewayAgent agent = new GatewayAgent(
             queue,
@@ -48,19 +38,8 @@ public class GatewayAgentTest {
             Map.of("BTC-USD", new CoinbaseSynchronizer(this::nextSnapshot,
                     new CoinbaseTranslator(INSTRUMENT_ID, published))),
             () -> engineConnected,
-            this::newClient,
-            () -> now,
-            Duration.ofSeconds(1),
             10,
             errors::add);
-
-    @Test
-    void shouldConnectOnFirstWork() {
-        agent.doWork();
-        agent.doWork();
-
-        assertEquals(1, clients.size());
-    }
 
     @Test
     void shouldTranslateQueuedMessagesAndPublishThem() {
@@ -141,22 +120,6 @@ public class GatewayAgentTest {
                 published.calls);
     }
 
-    @Test
-    void shouldReportClosureAndReconnectNoMoreOftenThanReconnectDelay() {
-        agent.doWork();
-        clients.get(0).onClose(null, 1006, "abnormal");
-
-        now = SECOND / 2;
-        agent.doWork();
-        assertEquals(1, clients.size());
-
-        now = SECOND;
-        agent.doWork();
-        assertEquals(2, clients.size());
-        assertEquals(1, errors.size());
-        assertEquals("Coinbase websocket closed", errors.get(0).getMessage());
-    }
-
     private OrderBookSnapshot nextSnapshot() {
         snapshotRequests++;
         OrderBookSnapshot snapshot = snapshots.poll();
@@ -164,12 +127,6 @@ public class GatewayAgentTest {
             throw new RequestThrottledException(SECOND);
         }
         return snapshot;
-    }
-
-    private CoinbaseWebSocketClient newClient() {
-        CoinbaseWebSocketClient client = new CoinbaseWebSocketClient(queue, List.of("BTC-USD"), CREDENTIALS, () -> 0L);
-        clients.add(client);
-        return client;
     }
 
     private static String open(long sequence, String orderId) {

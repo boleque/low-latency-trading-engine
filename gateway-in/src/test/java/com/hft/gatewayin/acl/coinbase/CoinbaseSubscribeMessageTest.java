@@ -8,12 +8,15 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public class CoinbaseSubscribeMessageTest {
 
@@ -46,5 +49,13 @@ public class CoinbaseSubscribeMessageTest {
         Mac mac = Mac.getInstance("HmacSHA256");
         mac.init(new SecretKeySpec("test-secret".getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
         return Base64.getEncoder().encodeToString(mac.doFinal(prehash.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", " "})
+    void shouldRejectBlankCredentials(String blank) {
+        assertThrows(IllegalArgumentException.class, () -> new CoinbaseCredentials(blank, "secret", "passphrase"));
+        assertThrows(IllegalArgumentException.class, () -> new CoinbaseCredentials("key", blank, "passphrase"));
+        assertThrows(IllegalArgumentException.class, () -> new CoinbaseCredentials("key", "secret", blank));
     }
 }

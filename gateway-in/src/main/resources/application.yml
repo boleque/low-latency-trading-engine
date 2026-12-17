@@ -5,4 +5,21 @@ spring:
 gateway-in:
   coinbase:
     rest-url: https://api-public.sandbox.exchange.coinbase.com
+    websocket-url: wss://ws-direct.sandbox.exchange.coinbase.com
     rate-limit-delay: 1s
+    reconnect-delay: 5s
+    credentials:
+      key: ${COINBASE_API_KEY:}
+      secret: ${COINBASE_API_SECRET:}
+      passphrase: ${COINBASE_API_PASSPHRASE:}
+    products:
+      - product-id: BTC-USD
+        instrument-id: 1
+  market-data:
+    channel: aeron:udp?endpoint=localhost:40123
+    stream-id: 1001
+    queue-capacity: 16384
+    drain-limit: 256
+    idle-strategy: backoff
+    embedded-media-driver: true
+    aeron-directory-name: ${java.io.tmpdir}/aeron-gateway-in
