@@ -3,17 +3,12 @@ spring:
     name: gateway-in
 
 gateway-in:
-  coinbase:
-    rest-url: https://api-public.sandbox.exchange.coinbase.com
-    websocket-url: wss://ws-direct.sandbox.exchange.coinbase.com
-    rate-limit-delay: 1s
+  bitfinex:
+    websocket-url: wss://api-pub.bitfinex.com/ws/2
     reconnect-delay: 5s
-    credentials:
-      key: ${COINBASE_API_KEY:}
-      secret: ${COINBASE_API_SECRET:}
-      passphrase: ${COINBASE_API_PASSPHRASE:}
+    book-length: 25
     products:
-      - product-id: BTC-USD
+      - symbol: tBTCUSD
         instrument-id: 1
   market-data:
     channel: aeron:udp?endpoint=localhost:40123

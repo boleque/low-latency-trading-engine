@@ -1,6 +1,5 @@
 package com.hft.gatewayin;
 
-import java.util.Map;
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -9,18 +8,17 @@ import org.agrona.ErrorHandler;
 import org.agrona.concurrent.Agent;
 import org.agrona.concurrent.OneToOneConcurrentArrayQueue;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.hft.gatewayin.acl.coinbase.CoinbaseMessage;
-import com.hft.gatewayin.acl.coinbase.CoinbaseSynchronizer;
-import com.hft.gatewayin.acl.coinbase.RequestThrottledException;
+import com.hft.gatewayin.acl.bitfinex.BitfinexMessage;
+import com.hft.gatewayin.acl.bitfinex.BitfinexParser;
+import com.hft.gatewayin.acl.bitfinex.BitfinexSynchronizer;
+import com.hft.gatewayin.acl.bitfinex.ErrorEvent;
 import com.hft.gatewayin.metrics.GatewayMetrics;
 
 public final class GatewayAgent implements Agent {
 
     private final OneToOneConcurrentArrayQueue<String> queue;
-    private final ObjectMapper objectMapper;
-    private final Map<String, CoinbaseSynchronizer> synchronizersByProductId;
+    private final BitfinexParser parser;
+    private final BitfinexSynchronizer synchronizer;
     private final BooleanSupplier engineConnected;
     private final int drainLimit;
     private final ErrorHandler errorHandler;
@@ -30,15 +28,15 @@ public final class GatewayAgent implements Agent {
 
     public GatewayAgent(
             OneToOneConcurrentArrayQueue<String> queue,
-            ObjectMapper objectMapper,
-            Map<String, CoinbaseSynchronizer> synchronizersByProductId,
+            BitfinexParser parser,
+            BitfinexSynchronizer synchronizer,
             BooleanSupplier engineConnected,
             int drainLimit,
             ErrorHandler errorHandler,
             GatewayMetrics metrics) {
         this.queue = Objects.requireNonNull(queue, "queue");
-        this.objectMapper = Objects.requireNonNull(objectMapper, "objectMapper");
-        this.synchronizersByProductId = Map.copyOf(synchronizersByProductId);
+        this.parser = Objects.requireNonNull(parser, "parser");
+        this.synchronizer = Objects.requireNonNull(synchronizer, "synchronizer");
         this.engineConnected = Objects.requireNonNull(engineConnected, "engineConnected");
         if (drainLimit <= 0) {
             throw new IllegalArgumentException("drainLimit must be positive: " + drainLimit);
@@ -52,17 +50,17 @@ public final class GatewayAgent implements Agent {
     @Override
     public int doWork() {
         // engine is not connected: nothing can be published, so queued events are discarded
-        // synchronizers are switched to SYNCING once per disconnection, so the first event
-        // after the engine connects loads a fresh snapshot that already includes the discarded events.
+        // a fresh snapshot is requested once the engine connects, so the book is rebuilt
+        // from a state that already includes the discarded events.
         if (!engineConnected.getAsBoolean()) {
-            if (!resynchronizationPending) {
-                synchronizersByProductId.values().forEach(CoinbaseSynchronizer::resynchronize);
-                resynchronizationPending = true;
-            }
+            resynchronizationPending = true;
             return queue.drain(discarder);
         }
 
-        resynchronizationPending = false;
+        if (resynchronizationPending) {
+            synchronizer.resynchronize();
+            resynchronizationPending = false;
+        }
         return queue.drain(processor, drainLimit);
     }
 
@@ -73,26 +71,15 @@ public final class GatewayAgent implements Agent {
 
     private void process(String json) {
         try {
-            JsonNode node = objectMapper.readTree(json);
-            String type = node.path("type").asText();
-            switch (type) {
-                case "subscriptions" -> { }
-                case "error" -> errorHandler.onError(new IllegalStateException(
-                        "Coinbase error: " + node.path("message").asText() + ", reason: " + node.path("reason").asText()));
-                default -> dispatch(objectMapper.treeToValue(node, CoinbaseMessage.class));
+            BitfinexMessage message = parser.parse(json);
+            if (message instanceof ErrorEvent error) {
+                errorHandler.onError(new IllegalStateException(
+                        "Bitfinex error: " + error.message() + ", code: " + error.code()));
+                return;
             }
-        } catch (RequestThrottledException ignored) {
+            synchronizer.onMessage(message);
         } catch (Exception e) {
             errorHandler.onError(e);
         }
-    }
-
-    private void dispatch(CoinbaseMessage message) {
-        CoinbaseSynchronizer synchronizer = synchronizersByProductId.get(message.productId());
-        if (synchronizer == null) {
-            errorHandler.onError(new IllegalStateException("Unknown Coinbase product: " + message.productId()));
-            return;
-        }
-        synchronizer.onMessage(message);
     }
 }

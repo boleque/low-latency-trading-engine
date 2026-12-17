@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import io.aeron.Publication;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -12,40 +13,29 @@ import org.agrona.ErrorHandler;
 import org.agrona.concurrent.AgentRunner;
 import org.agrona.concurrent.OneToOneConcurrentArrayQueue;
 import org.agrona.concurrent.SystemEpochClock;
-import org.agrona.concurrent.SystemNanoClock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.DependsOn;
-import org.springframework.web.client.RestClient;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.hft.gatewayin.acl.coinbase.CoinbaseRestClient;
-import com.hft.gatewayin.acl.coinbase.CoinbaseSynchronizer;
-import com.hft.gatewayin.acl.coinbase.CoinbaseTranslator;
-import com.hft.gatewayin.acl.coinbase.CoinbaseWebSocketClient;
+import com.hft.gatewayin.acl.bitfinex.BitfinexParser;
+import com.hft.gatewayin.acl.bitfinex.BitfinexSynchronizer;
+import com.hft.gatewayin.acl.bitfinex.BitfinexTranslator;
+import com.hft.gatewayin.acl.bitfinex.BitfinexWebSocketClient;
 import com.hft.gatewayin.marketdata.PublishingMarketDataListener;
 import com.hft.gatewayin.metrics.GatewayMetrics;
 import com.hft.marketdata.MarketDataListener;
 import com.hft.marketdata.MarketDataPublisher;
 
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties({CoinbaseProperties.class, MarketDataProperties.class})
+@EnableConfigurationProperties({BitfinexProperties.class, MarketDataProperties.class})
 public class GatewayConfiguration {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(GatewayConfiguration.class);
     private static final int AGENT_PHASE = 0;
     private static final int WEBSOCKET_PHASE = 1;
-
-    @Bean
-    public CoinbaseRestClient coinbaseRestClient(RestClient.Builder restClientBuilder, CoinbaseProperties properties) {
-        return new CoinbaseRestClient(
-                restClientBuilder.baseUrl(properties.restUrl()).build(),
-                SystemNanoClock.INSTANCE,
-                properties.rateLimitDelay());
-    }
 
     @Bean
     public AeronResources aeronResources(MarketDataProperties properties) {
@@ -58,13 +48,18 @@ public class GatewayConfiguration {
     }
 
     @Bean
-    public GatewayMetrics gatewayMetrics(MeterRegistry meterRegistry, CoinbaseProperties properties) {
-        return new GatewayMetrics(meterRegistry, properties.productIds());
+    public GatewayMetrics gatewayMetrics(MeterRegistry meterRegistry, BitfinexProperties properties) {
+        return new GatewayMetrics(meterRegistry, properties.symbols());
     }
 
     @Bean
     public OneToOneConcurrentArrayQueue<String> marketDataQueue(MarketDataProperties properties) {
         return new OneToOneConcurrentArrayQueue<>(properties.queueCapacity());
+    }
+
+    @Bean
+    public AtomicBoolean snapshotRequested() {
+        return new AtomicBoolean();
     }
 
     @Bean
@@ -74,15 +69,17 @@ public class GatewayConfiguration {
 
     @Bean
     @DependsOn("gatewayAgent")
-    public CoinbaseWebSocketClient coinbaseWebSocketClient(
+    public BitfinexWebSocketClient bitfinexWebSocketClient(
             OneToOneConcurrentArrayQueue<String> marketDataQueue,
+            AtomicBoolean snapshotRequested,
             ErrorHandler gatewayErrorHandler,
             GatewayMetrics gatewayMetrics,
-            CoinbaseProperties properties) {
-        return new CoinbaseWebSocketClient(
+            BitfinexProperties properties) {
+        return new BitfinexWebSocketClient(
                 marketDataQueue,
-                properties.productIds(),
-                properties.credentials(),
+                properties.symbols(),
+                properties.bookLength(),
+                snapshotRequested,
                 SystemEpochClock.INSTANCE,
                 HttpClient.newHttpClient(),
                 properties.websocketUrl(),
@@ -92,36 +89,39 @@ public class GatewayConfiguration {
     }
 
     @Bean
-    public CoinbaseWebSocketRunner coinbaseWebSocketRunner(CoinbaseWebSocketClient coinbaseWebSocketClient) {
-        return new CoinbaseWebSocketRunner(coinbaseWebSocketClient, WEBSOCKET_PHASE);
+    public BitfinexWebSocketRunner bitfinexWebSocketRunner(BitfinexWebSocketClient bitfinexWebSocketClient) {
+        return new BitfinexWebSocketRunner(bitfinexWebSocketClient, WEBSOCKET_PHASE);
+    }
+
+    @Bean
+    public BitfinexSynchronizer bitfinexSynchronizer(
+            Publication marketDataPublication,
+            AtomicBoolean snapshotRequested,
+            GatewayMetrics gatewayMetrics,
+            BitfinexProperties bitfinexProperties,
+            MarketDataProperties marketDataProperties) {
+        MarketDataListener listener = new PublishingMarketDataListener(
+                new MarketDataPublisher(marketDataPublication), marketDataProperties.idleStrategy().create());
+
+        Map<String, BitfinexTranslator> translatorsBySymbol = new HashMap<>();
+        for (ProductMapping product : bitfinexProperties.products()) {
+            translatorsBySymbol.put(product.symbol(), new BitfinexTranslator(product.instrumentId(), listener));
+        }
+        return new BitfinexSynchronizer(translatorsBySymbol, snapshotRequested, gatewayMetrics);
     }
 
     @Bean
     public GatewayAgent gatewayAgent(
             OneToOneConcurrentArrayQueue<String> marketDataQueue,
             Publication marketDataPublication,
-            CoinbaseRestClient coinbaseRestClient,
-            ObjectMapper objectMapper,
+            BitfinexSynchronizer bitfinexSynchronizer,
             ErrorHandler gatewayErrorHandler,
             GatewayMetrics gatewayMetrics,
-            CoinbaseProperties coinbaseProperties,
             MarketDataProperties marketDataProperties) {
-        MarketDataListener listener = new PublishingMarketDataListener(
-                new MarketDataPublisher(marketDataPublication), marketDataProperties.idleStrategy().create());
-
-        Map<String, CoinbaseSynchronizer> synchronizersByProductId = new HashMap<>();
-        for (ProductMapping product : coinbaseProperties.products()) {
-            synchronizersByProductId.put(product.productId(), new CoinbaseSynchronizer(
-                    () -> coinbaseRestClient.fetchSnapshot(product.productId()),
-                    new CoinbaseTranslator(product.instrumentId(), listener),
-                    product.productId(),
-                    gatewayMetrics));
-        }
-
         return new GatewayAgent(
                 marketDataQueue,
-                objectMapper,
-                synchronizersByProductId,
+                new BitfinexParser(),
+                bitfinexSynchronizer,
                 marketDataPublication::isConnected,
                 marketDataProperties.drainLimit(),
                 gatewayErrorHandler,

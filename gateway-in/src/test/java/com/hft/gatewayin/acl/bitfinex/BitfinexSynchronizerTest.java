@@ -5,9 +5,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 
+import com.hft.gatewayin.metrics.GatewayMetrics;
 import com.hft.marketdata.MarketDataListener;
 import com.hft.marketdata.sbe.Side;
 
@@ -30,7 +32,9 @@ public class BitfinexSynchronizerTest {
     private final MarketDataListener listener = mock(MarketDataListener.class);
     private final AtomicBoolean snapshotRequested = new AtomicBoolean();
     private final BitfinexSynchronizer synchronizer = new BitfinexSynchronizer(
-            Map.of(SYMBOL, new BitfinexTranslator(INSTRUMENT_ID, listener)), snapshotRequested);
+            Map.of(SYMBOL, new BitfinexTranslator(INSTRUMENT_ID, listener)),
+            snapshotRequested,
+            new GatewayMetrics(new SimpleMeterRegistry(), List.of(SYMBOL)));
 
     @Test
     void shouldApplySnapshotAndForwardUpdates() {

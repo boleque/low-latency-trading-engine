@@ -2,9 +2,9 @@ package com.hft.gatewayin;
 
 import java.util.Objects;
 
-public record ProductMapping(String productId, long instrumentId) {
+public record ProductMapping(String symbol, long instrumentId) {
 
     public ProductMapping {
-        Objects.requireNonNull(productId, "productId");
+        Objects.requireNonNull(symbol, "symbol");
     }
 }

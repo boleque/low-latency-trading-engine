@@ -6,33 +6,41 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.agrona.collections.Long2ObjectHashMap;
 
+import com.hft.gatewayin.metrics.GatewayMetrics;
+
 public final class BitfinexSynchronizer {
 
     private static final long NOT_TRACKING = 0;
 
     private final Map<String, BitfinexTranslator> translatorsBySymbol;
     private final AtomicBoolean snapshotRequested;
-    private final Long2ObjectHashMap<BitfinexTranslator> translatorsByChanId = new Long2ObjectHashMap<>();
+    private final GatewayMetrics metrics;
+    private final Long2ObjectHashMap<String> symbolsByChanId = new Long2ObjectHashMap<>();
     private long lastSequence = NOT_TRACKING;
 
-    public BitfinexSynchronizer(Map<String, BitfinexTranslator> translatorsBySymbol, AtomicBoolean snapshotRequested) {
+    public BitfinexSynchronizer(
+            Map<String, BitfinexTranslator> translatorsBySymbol,
+            AtomicBoolean snapshotRequested,
+            GatewayMetrics metrics) {
         this.translatorsBySymbol = Map.copyOf(translatorsBySymbol);
         this.snapshotRequested = Objects.requireNonNull(snapshotRequested, "snapshotRequested");
+        this.metrics = Objects.requireNonNull(metrics, "metrics");
     }
 
     public void onMessage(BitfinexMessage message) {
         switch (message) {
             case SubscribedEvent subscribed -> onSubscribed(subscribed);
             case BookSnapshot snapshot -> {
-                BitfinexTranslator translator = accept(snapshot.chanId(), snapshot.sequence());
-                if (translator != null) {
-                    translator.onSnapshot(snapshot.orders());
+                String symbol = accept(snapshot.chanId(), snapshot.sequence());
+                if (symbol != null) {
+                    translatorsBySymbol.get(symbol).onSnapshot(snapshot.orders());
+                    metrics.snapshotLoaded(symbol);
                 }
             }
             case BookUpdate update -> {
-                BitfinexTranslator translator = accept(update.chanId(), update.sequence());
-                if (translator != null) {
-                    translator.onUpdate(update.order());
+                String symbol = accept(update.chanId(), update.sequence());
+                if (symbol != null) {
+                    translatorsBySymbol.get(symbol).onUpdate(update.order());
                 }
             }
             case Heartbeat heartbeat -> accept(heartbeat.chanId(), heartbeat.sequence());
@@ -42,27 +50,27 @@ public final class BitfinexSynchronizer {
     }
 
     public void resynchronize() {
-        translatorsByChanId.clear();
+        symbolsByChanId.clear();
         lastSequence = NOT_TRACKING;
         snapshotRequested.set(true);
     }
 
     private void onSubscribed(SubscribedEvent subscribed) {
-        BitfinexTranslator translator = translatorsBySymbol.get(subscribed.symbol());
-        if (translator == null) {
-            throw new IllegalStateException("Unknown Bitfinex symbol: " + subscribed.symbol());
+        String symbol = subscribed.symbol();
+        if (!translatorsBySymbol.containsKey(symbol)) {
+            throw new IllegalStateException("Unknown Bitfinex symbol: " + symbol);
         }
 
-        if (translatorsByChanId.containsValue(translator)) {
-            translatorsByChanId.clear();
+        if (symbolsByChanId.containsValue(symbol)) {
+            symbolsByChanId.clear();
             lastSequence = NOT_TRACKING;
         }
-        translatorsByChanId.put(subscribed.chanId(), translator);
+        symbolsByChanId.put(subscribed.chanId(), symbol);
     }
 
-    private BitfinexTranslator accept(long chanId, long sequence) {
-        BitfinexTranslator translator = translatorsByChanId.get(chanId);
-        if (translator == null) {
+    private String accept(long chanId, long sequence) {
+        String symbol = symbolsByChanId.get(chanId);
+        if (symbol == null) {
             return null;
         }
 
@@ -72,6 +80,6 @@ public final class BitfinexSynchronizer {
         }
 
         lastSequence = sequence;
-        return translator;
+        return symbol;
     }
 }

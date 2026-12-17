@@ -9,31 +9,27 @@ import java.util.Set;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-import com.hft.gatewayin.acl.coinbase.CoinbaseCredentials;
-
-@ConfigurationProperties("gateway-in.coinbase")
-public record CoinbaseProperties(
-        String restUrl,
+@ConfigurationProperties("gateway-in.bitfinex")
+public record BitfinexProperties(
         URI websocketUrl,
-        Duration rateLimitDelay,
         Duration reconnectDelay,
-        CoinbaseCredentials credentials,
+        int bookLength,
         List<ProductMapping> products) {
 
-    public CoinbaseProperties {
-        Objects.requireNonNull(restUrl, "restUrl");
+    public BitfinexProperties {
         Objects.requireNonNull(websocketUrl, "websocketUrl");
-        Objects.requireNonNull(rateLimitDelay, "rateLimitDelay");
         Objects.requireNonNull(reconnectDelay, "reconnectDelay");
-        Objects.requireNonNull(credentials, "credentials");
+        if (bookLength <= 0) {
+            throw new IllegalArgumentException("bookLength must be positive: " + bookLength);
+        }
         if (products == null || products.isEmpty()) {
             throw new IllegalArgumentException("products must not be empty");
         }
-        Set<String> productIds = new HashSet<>();
+        Set<String> symbols = new HashSet<>();
         Set<Long> instrumentIds = new HashSet<>();
         for (ProductMapping product : products) {
-            if (!productIds.add(product.productId())) {
-                throw new IllegalArgumentException("Duplicate product: " + product.productId());
+            if (!symbols.add(product.symbol())) {
+                throw new IllegalArgumentException("Duplicate product: " + product.symbol());
             }
             if (!instrumentIds.add(product.instrumentId())) {
                 throw new IllegalArgumentException("Duplicate instrument: " + product.instrumentId());
@@ -42,7 +38,7 @@ public record CoinbaseProperties(
         products = List.copyOf(products);
     }
 
-    public List<String> productIds() {
-        return products.stream().map(ProductMapping::productId).toList();
+    public List<String> symbols() {
+        return products.stream().map(ProductMapping::symbol).toList();
     }
 }
