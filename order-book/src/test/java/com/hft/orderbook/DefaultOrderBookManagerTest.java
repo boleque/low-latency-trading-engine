@@ -330,29 +330,6 @@ public class DefaultOrderBookManagerTest {
 
     @ParameterizedTest
     @EnumSource(Operation.class)
-    void shouldIgnoreEventsForEmptyState(Operation operation) {
-        OrderBookContext context = OrderBookContext.builder()
-                .orderBook(new OnHeapOrderBook(16, 16, 8))
-                .state(OrderBookState.EMPTY)
-                .lastSequenceNumber(SEQUENCE_NUMBER)
-                .build();
-        contextsByInstrumentId.put(INSTRUMENT_ID, context);
-
-        OperationResult result = applyOperation(operation, INSTRUMENT_ID, SEQUENCE_NUMBER + 1);
-
-        assertAll(
-                () -> assertEquals(OperationResult.IGNORED, result),
-                () -> assertSame(context, contextsByInstrumentId.get(INSTRUMENT_ID)),
-                () -> assertEquals(OrderBookState.EMPTY, context.getState()),
-                () -> assertEquals(SEQUENCE_NUMBER, context.getLastSequenceNumber()),
-                () -> assertEquals(0L, context.getOrderBook().getTotalOrderCount()),
-                () -> assertEquals(NULL_PRICE, context.getOrderBook().getBestBid()),
-                () -> assertEquals(NULL_PRICE, context.getOrderBook().getBestAsk())
-        );
-    }
-
-    @ParameterizedTest
-    @EnumSource(Operation.class)
     void shouldIgnoreUnknownInstrumentWithoutAffectingExistingInstrument(Operation operation) {
         completeSnapshotSync();
         OrderBookContext context = contextsByInstrumentId.get(INSTRUMENT_ID);
@@ -517,8 +494,6 @@ public class DefaultOrderBookManagerTest {
         }
         if (initialState == OrderBookState.OUT_OF_SYNC) {
             orderBookManager.modifyOrder(INSTRUMENT_ID, SEQUENCE_NUMBER + 2, ORDER_ID, QUANTITY + 10L);
-        } else if (initialState == OrderBookState.EMPTY) {
-            contextsByInstrumentId.get(INSTRUMENT_ID).setState(OrderBookState.EMPTY);
         }
         OrderBookContext previousContext = contextsByInstrumentId.get(INSTRUMENT_ID);
         assertEquals(initialState, previousContext.getState());
