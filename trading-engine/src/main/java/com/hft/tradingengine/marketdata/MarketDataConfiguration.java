@@ -18,6 +18,7 @@ import com.hft.orderbook.OnHeapOrderBook;
 import com.hft.orderbook.DefaultOrderBookManager;
 import com.hft.orderbook.OrderBookManager;
 import com.hft.strategy.ImbalanceStrategy;
+import com.hft.strategy.SignalListener;
 import com.hft.strategy.Strategy;
 import com.hft.transport.AeronMessageReceiver;
 
@@ -41,15 +42,21 @@ public class MarketDataConfiguration {
     }
 
     @Bean
+    public SignalListener signalListener() {
+        return new LoggingSignalListener();
+    }
+
+    @Bean
     public Long2ObjectHashMap<Strategy[]> strategiesByInstrumentId(
             OrderBookManager orderBookManager,
+            SignalListener signalListener,
             StrategiesProperties properties) {
         Long2ObjectHashMap<Strategy[]> strategiesByInstrumentId = new Long2ObjectHashMap<>();
         if (properties.strategies() == null) {
             return strategiesByInstrumentId;
         }
         for (StrategyConfig config : properties.strategies()) {
-            Strategy strategy = createStrategy(orderBookManager, config);
+            Strategy strategy = createStrategy(orderBookManager, signalListener, config);
             for (long instrumentId : config.instruments()) {
                 Strategy[] strategies = strategiesByInstrumentId.get(instrumentId);
                 if (strategies == null) {
@@ -92,13 +99,16 @@ public class MarketDataConfiguration {
                 properties.idleStrategy().create(), marketDataErrorHandler, null, marketDataAgent));
     }
 
-    private static Strategy createStrategy(OrderBookManager orderBookManager, StrategyConfig config) {
+    private static Strategy createStrategy(
+            OrderBookManager orderBookManager,
+            SignalListener signalListener,
+            StrategyConfig config) {
         Objects.requireNonNull(config.type(), "strategy type");
         Objects.requireNonNull(config.instruments(), "strategy instruments");
         return switch (config.type()) {
             case IMBALANCE -> new ImbalanceStrategy(
                     orderBookManager,
-                    (instrumentId, direction, strength) -> { },
+                    signalListener,
                     Objects.requireNonNull(config.imbalance(), "imbalance parameters").threshold());
         };
     }
