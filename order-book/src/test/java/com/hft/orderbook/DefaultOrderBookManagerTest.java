@@ -15,7 +15,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class DefaultOrderBookManagerTest {
@@ -195,8 +194,8 @@ public class DefaultOrderBookManagerTest {
 
     @Test
     void shouldFailStartSyncBecauseNegativeOrderCount() {
-        assertThrows(IllegalArgumentException.class,
-                () -> orderBookManager.startSnapshotSync(INSTRUMENT_ID, SEQUENCE_NUMBER, -1L));
+        assertEquals(OperationResult.INVALID_ORDER_COUNT,
+                orderBookManager.startSnapshotSync(INSTRUMENT_ID, SEQUENCE_NUMBER, -1L));
 
         assertTrue(contextsByInstrumentId.isEmpty());
     }
@@ -421,15 +420,11 @@ public class DefaultOrderBookManagerTest {
             orderBookManager.endSnapshotSync(INSTRUMENT_ID, SEQUENCE_NUMBER);
         }
 
-        assertThrows(IllegalArgumentException.class, () -> {
-            if (operation == Operation.ADD) {
-                orderBookManager.addOrder(INSTRUMENT_ID, SEQUENCE_NUMBER + 1,
-                        NEW_ORDER_ID, BID_PRICE, QUANTITY, null);
-            } else {
-                orderBookManager.addSnapshot(INSTRUMENT_ID, NEW_ORDER_ID, BID_PRICE, QUANTITY, null);
-            }
-        });
+        OperationResult result = operation == Operation.ADD
+                ? orderBookManager.addOrder(INSTRUMENT_ID, SEQUENCE_NUMBER + 1, NEW_ORDER_ID, BID_PRICE, QUANTITY, null)
+                : orderBookManager.addSnapshot(INSTRUMENT_ID, NEW_ORDER_ID, BID_PRICE, QUANTITY, null);
 
+        assertEquals(OperationResult.INVALID_SIDE, result);
         assertOutOfSyncWithoutApplyingUpdate();
         assertNewOrderAbsent();
     }
@@ -550,16 +545,16 @@ public class DefaultOrderBookManagerTest {
     }
 
     @Test
-    void shouldPreserveExistingContextWhenRestartHasNegativeOrderCount() {
+    void shouldMarkExistingContextOutOfSyncWhenRestartHasNegativeOrderCount() {
         completeSnapshotSync();
         OrderBookContext context = contextsByInstrumentId.get(INSTRUMENT_ID);
 
-        assertThrows(IllegalArgumentException.class,
-                () -> orderBookManager.startSnapshotSync(INSTRUMENT_ID, SEQUENCE_NUMBER + 10, -1L));
+        assertEquals(OperationResult.INVALID_ORDER_COUNT,
+                orderBookManager.startSnapshotSync(INSTRUMENT_ID, SEQUENCE_NUMBER + 10, -1L));
 
         assertAll(
                 () -> assertSame(context, contextsByInstrumentId.get(INSTRUMENT_ID)),
-                () -> assertEquals(OrderBookState.LIVE, context.getState()),
+                () -> assertEquals(OrderBookState.OUT_OF_SYNC, context.getState()),
                 () -> assertEquals(SEQUENCE_NUMBER, context.getLastSequenceNumber()),
                 this::assertSnapshotOrdersUnchanged
         );

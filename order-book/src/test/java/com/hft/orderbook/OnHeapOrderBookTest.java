@@ -98,8 +98,7 @@ public class OnHeapOrderBookTest {
     @Test
     void shouldRejectNullSideWithoutAddingOrder() {
         assertAll(
-                () -> assertThrows(IllegalArgumentException.class,
-                        () -> orderBook.addOrder(ORDER_ID, PRICE, QUANTITY, null)),
+                () -> assertEquals(OperationResult.INVALID_SIDE, orderBook.addOrder(ORDER_ID, PRICE, QUANTITY, null)),
                 () -> assertThrows(IllegalArgumentException.class,
                         () -> orderBook.getDepth(null))
         );

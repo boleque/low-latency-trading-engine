@@ -6,7 +6,7 @@ public interface OrderBookManager {
     long getLevelQuantity(long instrumentId, Side side, int level);
 
     // Snapshot synchronization
-    void startSnapshotSync(long instrumentId, long sequenceNumber, long expectedOrderCount);
+    OperationResult startSnapshotSync(long instrumentId, long sequenceNumber, long expectedOrderCount);
 
     OperationResult addSnapshot(long instrumentId, long orderId, long price, long quantity, Side side);
 

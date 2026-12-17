@@ -1,6 +1,7 @@
 package com.hft.tradingengine.marketdata;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.NoSuchElementException;
 
@@ -15,7 +16,6 @@ import com.hft.orderbook.OrderBookManager;
 import com.hft.strategy.Strategy;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -191,6 +191,17 @@ public class OrderBookUpdaterTest {
     }
 
     @Test
+    void shouldReportRejectedSnapshotStart() {
+        manager.result = OperationResult.INVALID_ORDER_COUNT;
+
+        updater.onSnapshotStart(INSTRUMENT_ID, SEQUENCE_NUMBER, -1L);
+
+        assertEquals(1, errors.size());
+        assertEquals("Order book operation rejected: INVALID_ORDER_COUNT, instrumentId=7, sequenceNumber=100",
+                errors.get(0).getMessage());
+    }
+
+    @Test
     void shouldNotReportIgnoredOperation() {
         manager.result = OperationResult.IGNORED;
 
@@ -205,13 +216,13 @@ public class OrderBookUpdaterTest {
     }
 
     @Test
-    void shouldReportNullSideWithoutCallingManager() {
+    void shouldForwardNullSideToManager() {
         updater.onOrderAdd(INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID, Side.NULL_VAL, PRICE, QUANTITY);
         updater.onSnapshotOrder(INSTRUMENT_ID, ORDER_ID, Side.NULL_VAL, PRICE, QUANTITY);
 
-        assertTrue(manager.calls.isEmpty());
-        assertEquals(2, errors.size());
-        errors.forEach(error -> assertInstanceOf(IllegalArgumentException.class, error));
+        assertEquals(List.of(
+                Arrays.asList("addOrder", INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID, PRICE, QUANTITY, null),
+                Arrays.asList("addSnapshot", INSTRUMENT_ID, ORDER_ID, PRICE, QUANTITY, null)), manager.calls);
     }
 
     @Test
@@ -262,15 +273,16 @@ public class OrderBookUpdaterTest {
         }
 
         @Override
-        public void startSnapshotSync(long instrumentId, long sequenceNumber, long expectedOrderCount) {
+        public OperationResult startSnapshotSync(long instrumentId, long sequenceNumber, long expectedOrderCount) {
             record(List.of("startSnapshotSync", instrumentId, sequenceNumber, expectedOrderCount));
+            return result;
         }
 
         @Override
         public OperationResult addSnapshot(
                 long instrumentId, long orderId, long price, long quantity,
                 com.hft.orderbook.Side side) {
-            record(List.of("addSnapshot", instrumentId, orderId, price, quantity, side));
+            record(Arrays.asList("addSnapshot", instrumentId, orderId, price, quantity, side));
             return result;
         }
 
@@ -284,7 +296,7 @@ public class OrderBookUpdaterTest {
         public OperationResult addOrder(
                 long instrumentId, long sequenceNumber, long orderId, long price, long quantity,
                 com.hft.orderbook.Side side) {
-            record(List.of("addOrder", instrumentId, sequenceNumber, orderId, price, quantity, side));
+            record(Arrays.asList("addOrder", instrumentId, sequenceNumber, orderId, price, quantity, side));
             return result;
         }
 

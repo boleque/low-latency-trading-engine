@@ -71,7 +71,8 @@ public final class OrderBookUpdater implements MarketDataListener {
     @Override
     public void onSnapshotStart(long instrumentId, long sequenceNumber, long expectedOrderCount) {
         try {
-            orderBookManager.startSnapshotSync(instrumentId, sequenceNumber, expectedOrderCount);
+            reportSnapshot(orderBookManager.startSnapshotSync(instrumentId, sequenceNumber, expectedOrderCount),
+                    instrumentId, sequenceNumber);
         } catch (RuntimeException e) {
             errorHandler.onError(e);
         }
@@ -91,7 +92,7 @@ public final class OrderBookUpdater implements MarketDataListener {
     public void onSnapshotEnd(long instrumentId, long sequenceNumber) {
         try {
             OperationResult result = orderBookManager.endSnapshotSync(instrumentId, sequenceNumber);
-            reportSnapshotEnd(result, instrumentId, sequenceNumber);
+            reportSnapshot(result, instrumentId, sequenceNumber);
             if (result == OperationResult.APPLIED) {
                 notifyStrategies(instrumentId);
             }
@@ -129,7 +130,7 @@ public final class OrderBookUpdater implements MarketDataListener {
         }
     }
 
-    private void reportSnapshotEnd(OperationResult result, long instrumentId, long sequenceNumber) {
+    private void reportSnapshot(OperationResult result, long instrumentId, long sequenceNumber) {
         if (isRejected(result)) {
             errorHandler.onError(new IllegalStateException("Order book operation rejected: " + result
                     + ", instrumentId=" + instrumentId + ", sequenceNumber=" + sequenceNumber));
@@ -144,7 +145,7 @@ public final class OrderBookUpdater implements MarketDataListener {
         return switch (side) {
             case BID -> com.hft.orderbook.Side.BID;
             case ASK -> com.hft.orderbook.Side.ASK;
-            case NULL_VAL -> throw new IllegalArgumentException("Unexpected side: " + side);
+            case NULL_VAL -> null;
         };
     }
 }

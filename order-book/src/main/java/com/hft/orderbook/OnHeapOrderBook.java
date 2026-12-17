@@ -90,6 +90,10 @@ public final class OnHeapOrderBook implements OrderBook {
 
     @Override
     public OperationResult addOrder(long orderId, long price, long quantity, Side side) {
+        if (side == null) {
+            return OperationResult.INVALID_SIDE;
+        }
+
         PriceLevels priceLevels = getPriceLevels(side);
 
         if (ordersById.containsKey(orderId)) {

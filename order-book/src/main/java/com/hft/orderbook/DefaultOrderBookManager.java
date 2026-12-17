@@ -24,13 +24,17 @@ public class DefaultOrderBookManager implements OrderBookManager {
     }
 
     @Override
-    public void startSnapshotSync(
+    public OperationResult startSnapshotSync(
         long instrumentId, 
         long sequenceNumber, 
         long expectedOrderCount
     ) {
         if (expectedOrderCount < 0) {
-            throw new IllegalArgumentException("Invalid order count");
+            OrderBookContext existing = contextsByInstrumentId.get(instrumentId);
+            if (existing != null) {
+                existing.setState(OrderBookState.OUT_OF_SYNC);
+            }
+            return OperationResult.INVALID_ORDER_COUNT;
         }
 
         OrderBookContext context = OrderBookContext.builder()
@@ -41,6 +45,7 @@ public class DefaultOrderBookManager implements OrderBookManager {
             .build();
 
         contextsByInstrumentId.put(instrumentId, context);
+        return OperationResult.APPLIED;
     }
 
     @Override
@@ -64,15 +69,7 @@ public class DefaultOrderBookManager implements OrderBookManager {
             return OperationResult.IGNORED;
         }
 
-        OperationResult result;
-        try {
-            OrderBook orderBook = context.getOrderBook();
-            result = orderBook.addOrder(orderId, price, quantity, side);
-        } catch (RuntimeException e) {
-            context.setState(OrderBookState.OUT_OF_SYNC);
-            throw e;
-        }
-
+        OperationResult result = context.getOrderBook().addOrder(orderId, price, quantity, side);
         if (result != OperationResult.APPLIED) {
             context.setState(OrderBookState.OUT_OF_SYNC);
         }
@@ -129,15 +126,7 @@ public class DefaultOrderBookManager implements OrderBookManager {
             return rejection;
         }
 
-        OperationResult result;
-        try {
-            OrderBook orderBook = context.getOrderBook();
-            result = orderBook.addOrder(orderId, price, quantity, side);
-        } catch (RuntimeException e) {
-            context.setState(OrderBookState.OUT_OF_SYNC);
-            throw e;
-        }
-
+        OperationResult result = context.getOrderBook().addOrder(orderId, price, quantity, side);
         return completeIncrementalUpdate(context, sequenceNumber, result);
     }
 
