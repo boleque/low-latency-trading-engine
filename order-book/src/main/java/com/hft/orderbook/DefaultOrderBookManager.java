@@ -18,6 +18,12 @@ public class DefaultOrderBookManager implements OrderBookManager {
     }
 
     @Override
+    public long getLevelQuantity(long instrumentId, Side side, int level) {
+        OrderBookContext context = contextsByInstrumentId.get(instrumentId);
+        return context != null ? context.getOrderBook().getLevelQuantity(side, level) : 0;
+    }
+
+    @Override
     public void startSnapshotSync(
         long instrumentId, 
         long sequenceNumber, 

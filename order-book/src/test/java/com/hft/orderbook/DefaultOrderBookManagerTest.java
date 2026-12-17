@@ -182,6 +182,18 @@ public class DefaultOrderBookManagerTest {
     }
 
     @Test
+    void shouldReturnLevelQuantityOfInstrumentBook() {
+        completeSnapshotSync();
+
+        assertAll(
+                () -> assertEquals(QUANTITY, orderBookManager.getLevelQuantity(INSTRUMENT_ID, Side.BID, 0)),
+                () -> assertEquals(QUANTITY, orderBookManager.getLevelQuantity(INSTRUMENT_ID, Side.ASK, 0)),
+                () -> assertEquals(0L, orderBookManager.getLevelQuantity(INSTRUMENT_ID, Side.BID, 1)),
+                () -> assertEquals(0L, orderBookManager.getLevelQuantity(INSTRUMENT_ID + 1, Side.BID, 0))
+        );
+    }
+
+    @Test
     void shouldFailStartSyncBecauseNegativeOrderCount() {
         assertThrows(IllegalArgumentException.class,
                 () -> orderBookManager.startSnapshotSync(INSTRUMENT_ID, SEQUENCE_NUMBER, -1L));
