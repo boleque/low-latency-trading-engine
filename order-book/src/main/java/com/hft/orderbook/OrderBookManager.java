@@ -1,6 +1,8 @@
 package com.hft.orderbook;
 
 public interface OrderBookManager {
+    boolean isLive(long instrumentId);
+
     // Snapshot synchronization
     void startSnapshotSync(long instrumentId, long sequenceNumber, long expectedOrderCount);
 

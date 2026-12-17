@@ -12,6 +12,12 @@ public class DefaultOrderBookManager implements OrderBookManager {
     private final Long2ObjectHashMap<OrderBookContext> contextsByInstrumentId;
 
     @Override
+    public boolean isLive(long instrumentId) {
+        OrderBookContext context = contextsByInstrumentId.get(instrumentId);
+        return context != null && context.getState() == OrderBookState.LIVE;
+    }
+
+    @Override
     public void startSnapshotSync(
         long instrumentId, 
         long sequenceNumber, 

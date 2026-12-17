@@ -174,6 +174,11 @@ public class OrderBookUpdaterTest {
         private OperationResult result = OperationResult.APPLIED;
 
         @Override
+        public boolean isLive(long instrumentId) {
+            return false;
+        }
+
+        @Override
         public void startSnapshotSync(long instrumentId, long sequenceNumber, long expectedOrderCount) {
             record(List.of("startSnapshotSync", instrumentId, sequenceNumber, expectedOrderCount));
         }
@@ -187,8 +192,9 @@ public class OrderBookUpdaterTest {
         }
 
         @Override
-        public void endSnapshotSync(long instrumentId, long sequenceNumber) {
+        public OperationResult endSnapshotSync(long instrumentId, long sequenceNumber) {
             record(List.of("endSnapshotSync", instrumentId, sequenceNumber));
+            return result;
         }
 
         @Override

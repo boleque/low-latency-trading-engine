@@ -169,6 +169,18 @@ public class DefaultOrderBookManagerTest {
         );
     }
 
+    @ParameterizedTest
+    @EnumSource(OrderBookState.class)
+    void shouldBeLiveOnlyInLiveState(OrderBookState state) {
+        completeSnapshotSync();
+        contextsByInstrumentId.get(INSTRUMENT_ID).setState(state);
+
+        assertAll(
+                () -> assertEquals(state == OrderBookState.LIVE, orderBookManager.isLive(INSTRUMENT_ID)),
+                () -> assertFalse(orderBookManager.isLive(INSTRUMENT_ID + 1))
+        );
+    }
+
     @Test
     void shouldFailStartSyncBecauseNegativeOrderCount() {
         assertThrows(IllegalArgumentException.class,
