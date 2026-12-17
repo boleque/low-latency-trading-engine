@@ -30,6 +30,7 @@
         <lombok.version>1.18.36</lombok.version>
         <agrona.version>2.7.2</agrona.version>
         <aeron.version>1.54.0</aeron.version>
+        <spring-boot.version>3.4.3</spring-boot.version>
     </properties>
 
     <dependencyManagement>

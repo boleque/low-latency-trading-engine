@@ -14,7 +14,6 @@
     <name>Trading Engine</name>
 
     <properties>
-        <spring-boot.version>3.4.3</spring-boot.version>
         <jdk.internal.misc.opens>--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED</jdk.internal.misc.opens>
     </properties>
 

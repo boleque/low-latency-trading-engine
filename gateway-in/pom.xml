@@ -13,10 +13,6 @@
     <artifactId>gateway-in</artifactId>
     <name>Gateway In</name>
 
-    <properties>
-        <spring-boot.version>3.4.3</spring-boot.version>
-    </properties>
-
     <dependencyManagement>
         <dependencies>
             <dependency>
