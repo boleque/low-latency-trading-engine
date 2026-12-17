@@ -43,7 +43,12 @@ public final class OrderBookUpdater implements MarketDataListener {
     @Override
     public void onOrderModify(long instrumentId, long sequenceNumber, long orderId, long quantity) {
         try {
+
+            OperationResult result = orderBookManager.modifyOrder(instrumentId, sequenceNumber, orderId, quantity);
             report(orderBookManager.modifyOrder(instrumentId, sequenceNumber, orderId, quantity), instrumentId, orderId);
+            if (result == OperationResult.APPLIED) {
+                strategy.onOrderBookUpdate(instrumentId);
+            }
         } catch (RuntimeException e) {
             errorHandler.onError(e);
         }
