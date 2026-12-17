@@ -156,6 +156,17 @@ public class OrderBookUpdaterTest {
     }
 
     @Test
+    void shouldReportRejectedSnapshotEnd() {
+        manager.result = OperationResult.SEQUENCE_MISMATCH;
+
+        updater.onSnapshotEnd(INSTRUMENT_ID, SEQUENCE_NUMBER);
+
+        assertEquals(1, errors.size());
+        assertEquals("Order book operation rejected: SEQUENCE_MISMATCH, instrumentId=7, sequenceNumber=100",
+                errors.get(0).getMessage());
+    }
+
+    @Test
     void shouldNotReportIgnoredOperation() {
         manager.result = OperationResult.IGNORED;
 
@@ -163,8 +174,9 @@ public class OrderBookUpdaterTest {
         updater.onOrderModify(INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID, QUANTITY);
         updater.onOrderDelete(INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID);
         updater.onSnapshotOrder(INSTRUMENT_ID, ORDER_ID, Side.ASK, PRICE, QUANTITY);
+        updater.onSnapshotEnd(INSTRUMENT_ID, SEQUENCE_NUMBER);
 
-        assertEquals(4, manager.calls.size());
+        assertEquals(5, manager.calls.size());
         assertTrue(errors.isEmpty());
     }
 

@@ -90,6 +90,7 @@ public final class OrderBookUpdater implements MarketDataListener {
     public void onSnapshotEnd(long instrumentId, long sequenceNumber) {
         try {
             OperationResult result = orderBookManager.endSnapshotSync(instrumentId, sequenceNumber);
+            reportSnapshotEnd(result, instrumentId, sequenceNumber);
             if (result == OperationResult.APPLIED) {
                 strategy.onOrderBookUpdate(instrumentId);
             }
@@ -111,10 +112,21 @@ public final class OrderBookUpdater implements MarketDataListener {
     }
 
     private void report(OperationResult result, long instrumentId, long orderId) {
-        if (result != OperationResult.APPLIED && result != OperationResult.IGNORED) {
+        if (isRejected(result)) {
             errorHandler.onError(new IllegalStateException("Order book operation rejected: " + result
                     + ", instrumentId=" + instrumentId + ", orderId=" + orderId));
         }
+    }
+
+    private void reportSnapshotEnd(OperationResult result, long instrumentId, long sequenceNumber) {
+        if (isRejected(result)) {
+            errorHandler.onError(new IllegalStateException("Order book operation rejected: " + result
+                    + ", instrumentId=" + instrumentId + ", sequenceNumber=" + sequenceNumber));
+        }
+    }
+
+    private static boolean isRejected(OperationResult result) {
+        return result != OperationResult.APPLIED && result != OperationResult.IGNORED;
     }
 
     private static com.hft.orderbook.Side toDomainSide(Side side) {
