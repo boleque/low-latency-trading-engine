@@ -268,6 +268,11 @@ public class OrderBookUpdaterTest {
         }
 
         @Override
+        public long getLevelPrice(long instrumentId, com.hft.orderbook.Side side, int level) {
+            return 0;
+        }
+
+        @Override
         public long getLevelQuantity(long instrumentId, com.hft.orderbook.Side side, int level) {
             return 0;
         }

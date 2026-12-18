@@ -18,6 +18,12 @@ public class DefaultOrderBookManager implements OrderBookManager {
     }
 
     @Override
+    public long getLevelPrice(long instrumentId, Side side, int level) {
+        OrderBookContext context = contextsByInstrumentId.get(instrumentId);
+        return context != null ? context.getOrderBook().getLevelPrice(side, level) : OrderBook.NULL_PRICE;
+    }
+
+    @Override
     public long getLevelQuantity(long instrumentId, Side side, int level) {
         OrderBookContext context = contextsByInstrumentId.get(instrumentId);
         return context != null ? context.getOrderBook().getLevelQuantity(side, level) : 0;

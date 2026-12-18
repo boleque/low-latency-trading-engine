@@ -3,6 +3,8 @@ package com.hft.orderbook;
 public interface OrderBookManager {
     boolean isLive(long instrumentId);
 
+    long getLevelPrice(long instrumentId, Side side, int level);
+
     long getLevelQuantity(long instrumentId, Side side, int level);
 
     // Snapshot synchronization

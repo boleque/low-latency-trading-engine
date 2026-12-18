@@ -181,6 +181,18 @@ public class DefaultOrderBookManagerTest {
     }
 
     @Test
+    void shouldReturnLevelPriceOfInstrumentBook() {
+        completeSnapshotSync();
+
+        assertAll(
+                () -> assertEquals(BID_PRICE, orderBookManager.getLevelPrice(INSTRUMENT_ID, Side.BID, 0)),
+                () -> assertEquals(ASK_PRICE, orderBookManager.getLevelPrice(INSTRUMENT_ID, Side.ASK, 0)),
+                () -> assertEquals(NULL_PRICE, orderBookManager.getLevelPrice(INSTRUMENT_ID, Side.BID, 1)),
+                () -> assertEquals(NULL_PRICE, orderBookManager.getLevelPrice(INSTRUMENT_ID + 1, Side.BID, 0))
+        );
+    }
+
+    @Test
     void shouldReturnLevelQuantityOfInstrumentBook() {
         completeSnapshotSync();
 
