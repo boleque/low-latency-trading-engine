@@ -30,9 +30,9 @@ public class LoggingSignalListenerTest {
 
     @Test
     void shouldLogSignal() {
-        new LoggingSignalListener().onSignal(7L, Direction.BUY, 0.8);
+        new LoggingSignalListener().onSignal(7L, Direction.BUY, 0.8, 100L, 101L);
 
         assertEquals(1, appender.list.size());
-        assertEquals("Signal instrumentId=7 direction=BUY strength=0.8", appender.list.get(0).getFormattedMessage());
+        assertEquals("Signal instrumentId=7 direction=BUY strength=0.8 bestBidPrice=100 bestAskPrice=101", appender.list.get(0).getFormattedMessage());
     }
 }

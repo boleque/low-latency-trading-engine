@@ -30,9 +30,15 @@ public class ImbalanceStrategy implements Strategy {
 
         double imbalance = (double) (bidQuantity - askQuantity) / (bidQuantity + askQuantity);
         if (imbalance > threshold) {
-            signalListener.onSignal(instrumentId, Direction.BUY, imbalance);
+            signal(instrumentId, Direction.BUY, imbalance);
         } else if (imbalance < -threshold) {
-            signalListener.onSignal(instrumentId, Direction.SELL, imbalance);
+            signal(instrumentId, Direction.SELL, imbalance);
         }
+    }
+
+    private void signal(long instrumentId, Direction direction, double strength) {
+        long bestBidPrice = orderbookManager.getLevelPrice(instrumentId, Side.BID, 0);
+        long bestAskPrice = orderbookManager.getLevelPrice(instrumentId, Side.ASK, 0);
+        signalListener.onSignal(instrumentId, direction, strength, bestBidPrice, bestAskPrice);
     }
 }

@@ -22,20 +22,23 @@ public class ImbalanceStrategyTest {
     private static final long INSTRUMENT_ID = 7L;
     private static final long SEQUENCE_NUMBER = 1L;
     private static final double THRESHOLD = 0.6;
+    private static final long BID_PRICE = 100L;
+    private static final long ASK_PRICE = 101L;
 
     private final OrderBookManager orderBookManager = new DefaultOrderBookManager(
             () -> new OnHeapOrderBook(16, 16, 8), new Long2ObjectHashMap<>());
     private final List<Signal> signals = new ArrayList<>();
     private final ImbalanceStrategy strategy = new ImbalanceStrategy(
             orderBookManager,
-            (instrumentId, direction, strength) -> signals.add(new Signal(instrumentId, direction, strength)),
+            (instrumentId, direction, strength, bidPrice, askPrice) ->
+                    signals.add(new Signal(instrumentId, direction, strength, bidPrice, askPrice)),
             THRESHOLD);
 
     @ParameterizedTest
     @ValueSource(doubles = {-0.1, 1.0, 1.5, Double.NaN})
     void shouldRejectThresholdOutsideRange(double threshold) {
         assertThrows(IllegalArgumentException.class,
-                () -> new ImbalanceStrategy(orderBookManager, (instrumentId, direction, strength) -> { }, threshold));
+                () -> new ImbalanceStrategy(orderBookManager, (instrumentId, direction, strength, bidPrice, askPrice) -> { }, threshold));
     }
 
     @Test
@@ -44,7 +47,7 @@ public class ImbalanceStrategyTest {
 
         strategy.onOrderBookUpdate(INSTRUMENT_ID);
 
-        assertEquals(List.of(new Signal(INSTRUMENT_ID, Direction.BUY, 0.8)), signals);
+        assertEquals(List.of(new Signal(INSTRUMENT_ID, Direction.BUY, 0.8, BID_PRICE, ASK_PRICE)), signals);
     }
 
     @Test
@@ -53,7 +56,7 @@ public class ImbalanceStrategyTest {
 
         strategy.onOrderBookUpdate(INSTRUMENT_ID);
 
-        assertEquals(List.of(new Signal(INSTRUMENT_ID, Direction.SELL, -0.8)), signals);
+        assertEquals(List.of(new Signal(INSTRUMENT_ID, Direction.SELL, -0.8, BID_PRICE, ASK_PRICE)), signals);
     }
 
     @Test
@@ -94,14 +97,14 @@ public class ImbalanceStrategyTest {
         long orderCount = (bidQuantity > 0 ? 1 : 0) + (askQuantity > 0 ? 1 : 0);
         orderBookManager.startSnapshotSync(INSTRUMENT_ID, SEQUENCE_NUMBER, orderCount);
         if (bidQuantity > 0) {
-            orderBookManager.addSnapshot(INSTRUMENT_ID, 1L, 100L, bidQuantity, Side.BID);
+            orderBookManager.addSnapshot(INSTRUMENT_ID, 1L, BID_PRICE, bidQuantity, Side.BID);
         }
         if (askQuantity > 0) {
-            orderBookManager.addSnapshot(INSTRUMENT_ID, 2L, 101L, askQuantity, Side.ASK);
+            orderBookManager.addSnapshot(INSTRUMENT_ID, 2L, ASK_PRICE, askQuantity, Side.ASK);
         }
         orderBookManager.endSnapshotSync(INSTRUMENT_ID, SEQUENCE_NUMBER);
     }
 
-    private record Signal(long instrumentId, Direction direction, double strength) {
+    private record Signal(long instrumentId, Direction direction, double strength, long bidPrice, long askPrice) {
     }
 }

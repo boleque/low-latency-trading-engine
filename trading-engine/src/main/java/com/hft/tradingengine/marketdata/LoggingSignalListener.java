@@ -11,7 +11,8 @@ public final class LoggingSignalListener implements SignalListener {
     private static final Logger LOGGER = LoggerFactory.getLogger(LoggingSignalListener.class);
 
     @Override
-    public void onSignal(long instrumentId, Direction direction, double strength) {
-        LOGGER.info("Signal instrumentId={} direction={} strength={}", instrumentId, direction, strength);
+    public void onSignal(long instrumentId, Direction direction, double strength, long bestBidPrice, long bestAskPrice) {
+        LOGGER.info("Signal instrumentId={} direction={} strength={} bestBidPrice={} bestAskPrice={}",
+                instrumentId, direction, strength, bestBidPrice, bestAskPrice);
     }
 }
