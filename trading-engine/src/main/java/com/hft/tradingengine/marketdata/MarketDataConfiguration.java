@@ -14,12 +14,12 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import com.hft.marketdata.MarketDataAdapter;
-import com.hft.orderbook.OnHeapOrderBook;
-import com.hft.orderbook.DefaultOrderBookManager;
-import com.hft.orderbook.OrderBookManager;
-import com.hft.strategy.ImbalanceStrategy;
-import com.hft.strategy.SignalListener;
-import com.hft.strategy.Strategy;
+import com.hft.tradingengine.orderbook.OnHeapOrderBook;
+import com.hft.tradingengine.orderbook.DefaultOrderBookManager;
+import com.hft.tradingengine.orderbook.OrderBookManager;
+import com.hft.tradingengine.strategy.ImbalanceStrategy;
+import com.hft.tradingengine.strategy.SignalListener;
+import com.hft.tradingengine.strategy.Strategy;
 import com.hft.transport.AeronMessageReceiver;
 
 @Configuration(proxyBeanMethods = false)

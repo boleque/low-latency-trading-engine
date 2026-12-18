@@ -1,6 +1,6 @@
 package com.hft.tradingengine.order;
 
-import com.hft.orderbook.Side;
+import com.hft.tradingengine.orderbook.Side;
 
 public final class InstrumentState {
 

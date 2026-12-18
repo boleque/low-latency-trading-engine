@@ -36,11 +36,6 @@
         </dependency>
         <dependency>
             <groupId>com.hft</groupId>
-            <artifactId>order-book</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>com.hft</groupId>
             <artifactId>market-data-protocol</artifactId>
             <version>${project.version}</version>
         </dependency>
@@ -50,9 +45,13 @@
             <version>${project.version}</version>
         </dependency>
         <dependency>
-            <groupId>com.hft</groupId>
-            <artifactId>strategy</artifactId>
-            <version>${project.version}</version>
+            <groupId>org.agrona</groupId>
+            <artifactId>agrona</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
         </dependency>
         <dependency>
             <groupId>io.aeron</groupId>

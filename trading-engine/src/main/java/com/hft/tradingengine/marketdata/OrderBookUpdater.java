@@ -7,9 +7,9 @@ import org.agrona.collections.Long2ObjectHashMap;
 
 import com.hft.marketdata.MarketDataListener;
 import com.hft.marketdata.sbe.Side;
-import com.hft.orderbook.OperationResult;
-import com.hft.orderbook.OrderBookManager;
-import com.hft.strategy.Strategy;
+import com.hft.tradingengine.orderbook.OperationResult;
+import com.hft.tradingengine.orderbook.OrderBookManager;
+import com.hft.tradingengine.strategy.Strategy;
 
 public final class OrderBookUpdater implements MarketDataListener {
 
@@ -141,10 +141,10 @@ public final class OrderBookUpdater implements MarketDataListener {
         return result != OperationResult.APPLIED && result != OperationResult.IGNORED;
     }
 
-    private static com.hft.orderbook.Side toDomainSide(Side side) {
+    private static com.hft.tradingengine.orderbook.Side toDomainSide(Side side) {
         return switch (side) {
-            case BID -> com.hft.orderbook.Side.BID;
-            case ASK -> com.hft.orderbook.Side.ASK;
+            case BID -> com.hft.tradingengine.orderbook.Side.BID;
+            case ASK -> com.hft.tradingengine.orderbook.Side.ASK;
             case NULL_VAL -> null;
         };
     }

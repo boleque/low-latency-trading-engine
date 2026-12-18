@@ -4,8 +4,8 @@ import java.util.Objects;
 
 import org.agrona.collections.Long2ObjectHashMap;
 
-import com.hft.strategy.Direction;
-import com.hft.strategy.SignalListener;
+import com.hft.tradingengine.strategy.Direction;
+import com.hft.tradingengine.strategy.SignalListener;
 
 public final class OrderManager implements SignalListener {
 

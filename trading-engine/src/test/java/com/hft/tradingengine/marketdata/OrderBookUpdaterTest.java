@@ -11,9 +11,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import com.hft.marketdata.sbe.Side;
-import com.hft.orderbook.OperationResult;
-import com.hft.orderbook.OrderBookManager;
-import com.hft.strategy.Strategy;
+import com.hft.tradingengine.orderbook.OperationResult;
+import com.hft.tradingengine.orderbook.OrderBookManager;
+import com.hft.tradingengine.strategy.Strategy;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -40,7 +40,7 @@ public class OrderBookUpdaterTest {
         updater.onOrderAdd(INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID, Side.BID, PRICE, QUANTITY);
 
         assertEquals(List.of(List.of("addOrder", INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID, PRICE, QUANTITY,
-                com.hft.orderbook.Side.BID)), manager.calls);
+                com.hft.tradingengine.orderbook.Side.BID)), manager.calls);
         assertTrue(errors.isEmpty());
     }
 
@@ -49,7 +49,7 @@ public class OrderBookUpdaterTest {
         updater.onOrderAdd(INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID, Side.ASK, PRICE, QUANTITY);
 
         assertEquals(List.of(List.of("addOrder", INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID, PRICE, QUANTITY,
-                com.hft.orderbook.Side.ASK)), manager.calls);
+                com.hft.tradingengine.orderbook.Side.ASK)), manager.calls);
         assertTrue(errors.isEmpty());
     }
 
@@ -84,7 +84,7 @@ public class OrderBookUpdaterTest {
         updater.onSnapshotOrder(INSTRUMENT_ID, ORDER_ID, Side.ASK, PRICE, QUANTITY);
 
         assertEquals(List.of(List.of("addSnapshot", INSTRUMENT_ID, ORDER_ID, PRICE, QUANTITY,
-                com.hft.orderbook.Side.ASK)), manager.calls);
+                com.hft.tradingengine.orderbook.Side.ASK)), manager.calls);
         assertTrue(errors.isEmpty());
     }
 
@@ -268,12 +268,12 @@ public class OrderBookUpdaterTest {
         }
 
         @Override
-        public long getLevelPrice(long instrumentId, com.hft.orderbook.Side side, int level) {
+        public long getLevelPrice(long instrumentId, com.hft.tradingengine.orderbook.Side side, int level) {
             return 0;
         }
 
         @Override
-        public long getLevelQuantity(long instrumentId, com.hft.orderbook.Side side, int level) {
+        public long getLevelQuantity(long instrumentId, com.hft.tradingengine.orderbook.Side side, int level) {
             return 0;
         }
 
@@ -286,7 +286,7 @@ public class OrderBookUpdaterTest {
         @Override
         public OperationResult addSnapshot(
                 long instrumentId, long orderId, long price, long quantity,
-                com.hft.orderbook.Side side) {
+                com.hft.tradingengine.orderbook.Side side) {
             record(Arrays.asList("addSnapshot", instrumentId, orderId, price, quantity, side));
             return result;
         }
@@ -300,7 +300,7 @@ public class OrderBookUpdaterTest {
         @Override
         public OperationResult addOrder(
                 long instrumentId, long sequenceNumber, long orderId, long price, long quantity,
-                com.hft.orderbook.Side side) {
+                com.hft.tradingengine.orderbook.Side side) {
             record(Arrays.asList("addOrder", instrumentId, sequenceNumber, orderId, price, quantity, side));
             return result;
         }

@@ -8,7 +8,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 
-import com.hft.strategy.Direction;
+import com.hft.tradingengine.strategy.Direction;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
