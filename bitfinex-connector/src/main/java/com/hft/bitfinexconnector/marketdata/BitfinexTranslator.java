@@ -1,7 +1,5 @@
-package com.hft.gatewayin.acl.bitfinex;
+package com.hft.bitfinexconnector.marketdata;
 
-import java.math.BigDecimal;
-import java.util.List;
 import java.util.Objects;
 
 import org.agrona.collections.Long2LongHashMap;
@@ -11,7 +9,6 @@ import com.hft.marketdata.sbe.Side;
 
 public final class BitfinexTranslator {
 
-    private static final int SCALE = 8;
     private static final long NULL_PRICE = Long.MIN_VALUE;
 
     private final long instrumentId;
@@ -24,25 +21,29 @@ public final class BitfinexTranslator {
         this.listener = Objects.requireNonNull(listener, "listener");
     }
 
-    public void onSnapshot(List<BitfinexOrder> orders) {
+    public long instrumentId() {
+        return instrumentId;
+    }
+
+    public void onSnapshotStart(int orderCount) {
         pricesById.clear();
         resetSequenceNumber();
+        listener.onSnapshotStart(instrumentId, sequenceNumber, orderCount);
+    }
 
-        listener.onSnapshotStart(instrumentId, sequenceNumber, orders.size());
-        for (BitfinexOrder order : orders) {
-            long price = toScaled(order.price());
-            pricesById.put(order.orderId(), price);
-            listener.onSnapshotOrder(instrumentId, order.orderId(), toSide(order.amount()), price,
-                    toQuantity(order.amount()));
-        }
+    public void onSnapshotOrder(long orderId, long price, long amount) {
+        pricesById.put(orderId, price);
+        listener.onSnapshotOrder(instrumentId, orderId, toSide(amount), price, Math.abs(amount));
+    }
+
+    public void onSnapshotEnd() {
         listener.onSnapshotEnd(instrumentId, sequenceNumber);
     }
 
-    public void onUpdate(BitfinexOrder order) {
-        long orderId = order.orderId();
+    public void onUpdate(long orderId, long price, long amount) {
         long knownPrice = pricesById.get(orderId);
 
-        if (order.price().signum() == 0) {
+        if (price == 0) {
             if (knownPrice != NULL_PRICE) {
                 pricesById.remove(orderId);
                 listener.onOrderDelete(instrumentId, nextSequenceNumber(), orderId);
@@ -50,8 +51,7 @@ public final class BitfinexTranslator {
             return;
         }
 
-        long price = toScaled(order.price());
-        long quantity = toQuantity(order.amount());
+        long quantity = Math.abs(amount);
         if (knownPrice == price) {
             listener.onOrderModify(instrumentId, nextSequenceNumber(), orderId, quantity);
             return;
@@ -61,7 +61,7 @@ public final class BitfinexTranslator {
             listener.onOrderDelete(instrumentId, nextSequenceNumber(), orderId);
         }
         pricesById.put(orderId, price);
-        listener.onOrderAdd(instrumentId, nextSequenceNumber(), orderId, toSide(order.amount()), price, quantity);
+        listener.onOrderAdd(instrumentId, nextSequenceNumber(), orderId, toSide(amount), price, quantity);
     }
 
     private long nextSequenceNumber() {
@@ -73,15 +73,7 @@ public final class BitfinexTranslator {
         sequenceNumber = 0;
     }
 
-    private static long toScaled(BigDecimal value) {
-        return value.movePointRight(SCALE).longValueExact();
-    }
-
-    private static long toQuantity(BigDecimal amount) {
-        return toScaled(amount.abs());
-    }
-
-    private static Side toSide(BigDecimal amount) {
-        return amount.signum() > 0 ? Side.BID : Side.ASK;
+    private static Side toSide(long amount) {
+        return amount > 0 ? Side.BID : Side.ASK;
     }
 }

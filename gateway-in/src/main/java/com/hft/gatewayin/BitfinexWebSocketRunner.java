@@ -4,15 +4,15 @@ import java.util.Objects;
 
 import org.springframework.context.SmartLifecycle;
 
-import com.hft.gatewayin.acl.bitfinex.BitfinexWebSocketClient;
+import com.hft.bitfinexconnector.BitfinexWebSocket;
 
 public final class BitfinexWebSocketRunner implements SmartLifecycle {
 
-    private final BitfinexWebSocketClient client;
+    private final BitfinexWebSocket client;
     private final int phase;
     private volatile boolean running;
 
-    public BitfinexWebSocketRunner(BitfinexWebSocketClient client, int phase) {
+    public BitfinexWebSocketRunner(BitfinexWebSocket client, int phase) {
         this.client = Objects.requireNonNull(client, "client");
         this.phase = phase;
     }

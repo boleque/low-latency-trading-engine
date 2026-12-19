@@ -1,4 +1,4 @@
-package com.hft.gatewayin.acl.bitfinex;
+package com.hft.bitfinexconnector;
 
 public final class BitfinexParseException extends RuntimeException {
 

@@ -2,39 +2,39 @@ package com.hft.gatewayin;
 
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
-import java.util.function.Consumer;
 
 import org.agrona.ErrorHandler;
+import org.agrona.MutableDirectBuffer;
 import org.agrona.concurrent.Agent;
-import org.agrona.concurrent.OneToOneConcurrentArrayQueue;
+import org.agrona.concurrent.MessageHandler;
+import org.agrona.concurrent.ringbuffer.RingBuffer;
 
-import com.hft.gatewayin.acl.bitfinex.BitfinexMessage;
-import com.hft.gatewayin.acl.bitfinex.BitfinexParser;
-import com.hft.gatewayin.acl.bitfinex.BitfinexSynchronizer;
-import com.hft.gatewayin.acl.bitfinex.ErrorEvent;
+import com.hft.bitfinexconnector.BitfinexRecordType;
+import com.hft.bitfinexconnector.marketdata.BitfinexBookParser;
+import com.hft.bitfinexconnector.marketdata.BitfinexSynchronizer;
 import com.hft.gatewayin.metrics.GatewayMetrics;
 
 public final class GatewayAgent implements Agent {
 
-    private final OneToOneConcurrentArrayQueue<String> queue;
-    private final BitfinexParser parser;
+    private final RingBuffer ringBuffer;
+    private final BitfinexBookParser parser;
     private final BitfinexSynchronizer synchronizer;
     private final BooleanSupplier engineConnected;
     private final int drainLimit;
     private final ErrorHandler errorHandler;
-    private final Consumer<String> processor = this::process;
-    private final Consumer<String> discarder = json -> { };
+    private final MessageHandler processor = this::process;
+    private final MessageHandler discarder = (recordType, buffer, index, length) -> { };
     private boolean resynchronizationPending;
 
     public GatewayAgent(
-            OneToOneConcurrentArrayQueue<String> queue,
-            BitfinexParser parser,
+            RingBuffer ringBuffer,
+            BitfinexBookParser parser,
             BitfinexSynchronizer synchronizer,
             BooleanSupplier engineConnected,
             int drainLimit,
             ErrorHandler errorHandler,
             GatewayMetrics metrics) {
-        this.queue = Objects.requireNonNull(queue, "queue");
+        this.ringBuffer = Objects.requireNonNull(ringBuffer, "ringBuffer");
         this.parser = Objects.requireNonNull(parser, "parser");
         this.synchronizer = Objects.requireNonNull(synchronizer, "synchronizer");
         this.engineConnected = Objects.requireNonNull(engineConnected, "engineConnected");
@@ -43,7 +43,7 @@ public final class GatewayAgent implements Agent {
         }
         this.drainLimit = drainLimit;
         this.errorHandler = Objects.requireNonNull(errorHandler, "errorHandler");
-        metrics.monitorQueue(queue);
+        metrics.monitorRingBuffer(ringBuffer);
         metrics.monitorEngineConnection(engineConnected);
     }
 
@@ -54,14 +54,14 @@ public final class GatewayAgent implements Agent {
         // from a state that already includes the discarded events.
         if (!engineConnected.getAsBoolean()) {
             resynchronizationPending = true;
-            return queue.drain(discarder);
+            return ringBuffer.read(discarder);
         }
 
         if (resynchronizationPending) {
             synchronizer.resynchronize();
             resynchronizationPending = false;
-        }
-        return queue.drain(processor, drainLimit);
+        }ч
+        return ringBuffer.read(processor, drainLimit);
     }
 
     @Override
@@ -69,15 +69,13 @@ public final class GatewayAgent implements Agent {
         return "gateway-in";
     }
 
-    private void process(String json) {
+    private void process(int recordType, MutableDirectBuffer buffer, int index, int length) {
         try {
-            BitfinexMessage message = parser.parse(json);
-            if (message instanceof ErrorEvent error) {
-                errorHandler.onError(new IllegalStateException(
-                        "Bitfinex error: " + error.message() + ", code: " + error.code()));
-                return;
+            switch (recordType) {
+                case BitfinexRecordType.MESSAGE -> parser.parse(buffer, index, length);
+                case BitfinexRecordType.DISCONNECTED -> synchronizer.reset();
+                default -> { }
             }
-            synchronizer.onMessage(message);
         } catch (Exception e) {
             errorHandler.onError(e);
         }

@@ -1,29 +1,30 @@
 package com.hft.gatewayin.metrics;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
-import java.util.Queue;
 import java.util.function.BooleanSupplier;
 import java.util.function.DoubleSupplier;
 
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
+import org.agrona.collections.Long2ObjectHashMap;
+import org.agrona.concurrent.ringbuffer.RingBuffer;
+
+import com.hft.gatewayin.ProductMapping;
 
 public final class GatewayMetrics {
 
     private final MeterRegistry registry;
     private final Counter droppedMessages;
-    private final Map<String, Counter> snapshotLoads = new HashMap<>();
+    private final Long2ObjectHashMap<Counter> snapshotLoads = new Long2ObjectHashMap<>();
 
-    public GatewayMetrics(MeterRegistry registry, List<String> products) {
+    public GatewayMetrics(MeterRegistry registry, List<ProductMapping> products) {
         this.registry = Objects.requireNonNull(registry, "registry");
         this.droppedMessages = Counter.builder("gateway.queue.dropped").register(registry);
-        for (String product : products) {
-            snapshotLoads.put(product, Counter.builder("gateway.snapshot.loads")
-                    .tag("product", product)
+        for (ProductMapping product : products) {
+            snapshotLoads.put(product.instrumentId(), Counter.builder("gateway.snapshot.loads")
+                    .tag("product", product.symbol())
                     .register(registry));
         }
     }
@@ -32,12 +33,12 @@ public final class GatewayMetrics {
         droppedMessages.increment();
     }
 
-    public void snapshotLoaded(String product) {
-        snapshotLoads.get(product).increment();
+    public void snapshotLoaded(long instrumentId) {
+        snapshotLoads.get(instrumentId).increment();
     }
 
-    public void monitorQueue(Queue<?> queue) {
-        Gauge.builder("gateway.queue.size", queue::size).register(registry);
+    public void monitorRingBuffer(RingBuffer ringBuffer) {
+        Gauge.builder("gateway.queue.size", ringBuffer::size).baseUnit("bytes").register(registry);
     }
 
     public void monitorEngineConnection(BooleanSupplier connected) {

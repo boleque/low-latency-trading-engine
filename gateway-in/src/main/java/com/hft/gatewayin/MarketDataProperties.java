@@ -8,7 +8,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record MarketDataProperties(
         String channel,
         int streamId,
-        int queueCapacity,
+        int ringBufferCapacity,
         int drainLimit,
         IdleStrategyType idleStrategy,
         boolean embeddedMediaDriver,
@@ -17,8 +17,8 @@ public record MarketDataProperties(
     public MarketDataProperties {
         Objects.requireNonNull(channel, "channel");
         Objects.requireNonNull(idleStrategy, "idleStrategy");
-        if (queueCapacity <= 0) {
-            throw new IllegalArgumentException("queueCapacity must be positive: " + queueCapacity);
+        if (ringBufferCapacity <= 0) {
+            throw new IllegalArgumentException("ringBufferCapacity must be positive: " + ringBufferCapacity);
         }
         if (drainLimit <= 0) {
             throw new IllegalArgumentException("drainLimit must be positive: " + drainLimit);
