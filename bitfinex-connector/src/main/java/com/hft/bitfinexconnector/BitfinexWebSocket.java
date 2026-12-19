@@ -1,0 +1,183 @@
+package com.hft.bitfinexconnector;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.WebSocket;
+import java.util.List;
+import java.util.Objects;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
+
+import org.agrona.ErrorHandler;
+import org.agrona.concurrent.EpochClock;
+import org.agrona.concurrent.UnsafeBuffer;
+import org.agrona.concurrent.ringbuffer.RingBuffer;
+
+public final class BitfinexWebSocket implements WebSocket.Listener {
+
+    private static final byte NON_ASCII = '?';
+    private static final UnsafeBuffer EMPTY = new UnsafeBuffer(new byte[0]);
+
+    private final RingBuffer ringBuffer;
+    private final Supplier<List<String>> openMessages;
+    private final AtomicBoolean reconnectRequested;
+    private final EpochClock clock;
+    private final HttpClient httpClient;
+    private final URI uri;
+    private final Executor reconnectExecutor;
+    private final ErrorHandler errorHandler;
+    private final Runnable messageDropped;
+    private final UnsafeBuffer message;
+    private int messageLength;
+    private boolean messageTooLong;
+    private volatile WebSocket webSocket;
+    private volatile boolean stopped;
+    private volatile long lastMessageTime;
+
+    public BitfinexWebSocket(
+            RingBuffer ringBuffer,
+            Supplier<List<String>> openMessages,
+            AtomicBoolean reconnectRequested,
+            EpochClock clock,
+            HttpClient httpClient,
+            URI uri,
+            Executor reconnectExecutor,
+            ErrorHandler errorHandler,
+            Runnable messageDropped) {
+        this.ringBuffer = Objects.requireNonNull(ringBuffer, "ringBuffer");
+        this.openMessages = Objects.requireNonNull(openMessages, "openMessages");
+        this.reconnectRequested = Objects.requireNonNull(reconnectRequested, "reconnectRequested");
+        this.clock = Objects.requireNonNull(clock, "clock");
+        this.httpClient = Objects.requireNonNull(httpClient, "httpClient");
+        this.uri = Objects.requireNonNull(uri, "uri");
+        this.reconnectExecutor = Objects.requireNonNull(reconnectExecutor, "reconnectExecutor");
+        this.errorHandler = Objects.requireNonNull(errorHandler, "errorHandler");
+        this.messageDropped = Objects.requireNonNull(messageDropped, "messageDropped");
+        this.message = new UnsafeBuffer(new byte[ringBuffer.maxMsgLength()]);
+        this.lastMessageTime = clock.time();
+    }
+
+    public void start() {
+        lastMessageTime = clock.time();
+        connect();
+    }
+
+    public void stop() {
+        stopped = true;
+        WebSocket current = webSocket;
+        if (current != null) {
+            current.abort();
+        }
+    }
+
+    @Override
+    public void onOpen(WebSocket webSocket) {
+        this.webSocket = webSocket;
+        if (stopped) {
+            webSocket.abort();
+            return;
+        }
+        resetMessage();
+        reconnectRequested.set(false);
+        writeEvent(BitfinexRecordType.CONNECTED);
+        for (String text : openMessages.get()) {
+            webSocket.sendText(text, true);
+        }
+        webSocket.request(1);
+    }
+
+    @Override
+    public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
+        if (reconnectRequested.getAndSet(false)) {
+            webSocket.sendClose(WebSocket.NORMAL_CLOSURE, "reconnect requested");
+        }
+        append(data);
+        if (last) {
+            lastMessageTime = clock.time();
+            if (messageTooLong || !ringBuffer.write(BitfinexRecordType.MESSAGE, message, 0, messageLength)) {
+                messageDropped.run();
+            }
+            resetMessage();
+        }
+        webSocket.request(1);
+        return null;
+    }
+
+    @Override
+    public CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String reason) {
+        reconnect(new IllegalStateException("Closed by Bitfinex: " + statusCode + " " + reason));
+        return null;
+    }
+
+    @Override
+    public void onError(WebSocket webSocket, Throwable error) {
+        reconnect(error);
+    }
+
+    public boolean isConnected() {
+        return webSocket != null && !stopped;
+    }
+
+    public double idleSeconds() {
+        return (clock.time() - lastMessageTime) / 1000.0;
+    }
+
+    private void append(CharSequence data) {
+        if (messageTooLong) {
+            return;
+        }
+        int length = data.length();
+        if (messageLength + length > message.capacity()) {
+            messageTooLong = true;
+            return;
+        }
+        for (int i = 0; i < length; i++) {
+            char c = data.charAt(i);
+            message.putByte(messageLength++, c < 128 ? (byte) c : NON_ASCII);
+        }
+    }
+
+    private void resetMessage() {
+        messageLength = 0;
+        messageTooLong = false;
+    }
+
+    private void writeEvent(int recordType) {
+        if (!ringBuffer.write(recordType, EMPTY, 0, 0)) {
+            messageDropped.run();
+        }
+    }
+
+    private void connect() {
+        httpClient.newWebSocketBuilder().buildAsync(uri, this)
+                .whenComplete((ignored, failure) -> {
+                    if (failure != null) {
+                        reconnect(failure instanceof CompletionException && failure.getCause() != null
+                                ? failure.getCause()
+                                : failure);
+                    }
+                });
+    }
+
+    private void reconnect(Throwable cause) {
+        WebSocket previous = webSocket;
+        webSocket = null;
+        if (stopped) {
+            return;
+        }
+        if (previous != null) {
+            writeEvent(BitfinexRecordType.DISCONNECTED);
+        }
+        errorHandler.onError(new IllegalStateException("Bitfinex websocket closed", cause));
+        reconnectExecutor.execute(this::reconnectIfRunning);
+    }
+
+    private void reconnectIfRunning() {
+        if (!stopped) {
+            connect();
+        }
+    }
+}

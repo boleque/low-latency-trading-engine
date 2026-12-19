@@ -1,4 +1,4 @@
-package com.hft.bitfinexjsoncodec;
+package com.hft.bitfinexconnector;
 
 import org.agrona.concurrent.UnsafeBuffer;
 import org.junit.jupiter.api.Test;

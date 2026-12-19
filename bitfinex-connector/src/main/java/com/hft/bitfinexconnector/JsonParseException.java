@@ -1,4 +1,4 @@
-package com.hft.bitfinexjsoncodec;
+package com.hft.bitfinexconnector;
 
 public final class JsonParseException extends RuntimeException {
 
