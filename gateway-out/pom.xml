@@ -13,6 +13,10 @@
     <artifactId>gateway-out</artifactId>
     <name>Gateway Out</name>
 
+    <properties>
+        <jdk.internal.misc.opens>--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED</jdk.internal.misc.opens>
+    </properties>
+
     <dependencyManagement>
         <dependencies>
             <dependency>
@@ -31,8 +35,8 @@
             <artifactId>spring-boot-starter</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.fasterxml.jackson.core</groupId>
-            <artifactId>jackson-databind</artifactId>
+            <groupId>org.agrona</groupId>
+            <artifactId>agrona</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -44,9 +48,30 @@
     <build>
         <plugins>
             <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <argLine>${jdk.internal.misc.opens}</argLine>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <configuration>
+                    <archive>
+                        <manifestEntries>
+                            <Add-Opens>java.base/jdk.internal.misc</Add-Opens>
+                        </manifestEntries>
+                    </archive>
+                </configuration>
+            </plugin>
+            <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <version>${spring-boot.version}</version>
+                <configuration>
+                    <jvmArguments>${jdk.internal.misc.opens}</jvmArguments>
+                </configuration>
                 <executions>
                     <execution>
                         <goals>
