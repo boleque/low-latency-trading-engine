@@ -60,7 +60,7 @@ public final class GatewayAgent implements Agent {
         if (resynchronizationPending) {
             synchronizer.resynchronize();
             resynchronizationPending = false;
-        }ч
+        }
         return ringBuffer.read(processor, drainLimit);
     }
 

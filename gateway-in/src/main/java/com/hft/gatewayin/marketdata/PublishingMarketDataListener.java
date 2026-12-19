@@ -1,7 +1,6 @@
 package com.hft.gatewayin.marketdata;
 
 import java.util.Objects;
-import java.util.function.Supplier;
 
 import org.agrona.concurrent.IdleStrategy;
 
@@ -22,32 +21,44 @@ public final class PublishingMarketDataListener implements MarketDataListener {
 
     @Override
     public void onOrderAdd(long instrumentId, long sequenceNumber, long orderId, Side side, long price, long quantity) {
-        publish(() -> publisher.publishOrderAdd(instrumentId, sequenceNumber, orderId, side, price, quantity));
+        idleStrategy.reset();
+        while (retry(publisher.publishOrderAdd(instrumentId, sequenceNumber, orderId, side, price, quantity))) {
+        }
     }
 
     @Override
     public void onOrderModify(long instrumentId, long sequenceNumber, long orderId, long quantity) {
-        publish(() -> publisher.publishOrderModify(instrumentId, sequenceNumber, orderId, quantity));
+        idleStrategy.reset();
+        while (retry(publisher.publishOrderModify(instrumentId, sequenceNumber, orderId, quantity))) {
+        }
     }
 
     @Override
     public void onOrderDelete(long instrumentId, long sequenceNumber, long orderId) {
-        publish(() -> publisher.publishOrderDelete(instrumentId, sequenceNumber, orderId));
+        idleStrategy.reset();
+        while (retry(publisher.publishOrderDelete(instrumentId, sequenceNumber, orderId))) {
+        }
     }
 
     @Override
     public void onSnapshotStart(long instrumentId, long sequenceNumber, long expectedOrderCount) {
-        publish(() -> publisher.publishSnapshotStart(instrumentId, sequenceNumber, expectedOrderCount));
+        idleStrategy.reset();
+        while (retry(publisher.publishSnapshotStart(instrumentId, sequenceNumber, expectedOrderCount))) {
+        }
     }
 
     @Override
     public void onSnapshotOrder(long instrumentId, long orderId, Side side, long price, long quantity) {
-        publish(() -> publisher.publishSnapshotOrder(instrumentId, orderId, side, price, quantity));
+        idleStrategy.reset();
+        while (retry(publisher.publishSnapshotOrder(instrumentId, orderId, side, price, quantity))) {
+        }
     }
 
     @Override
     public void onSnapshotEnd(long instrumentId, long sequenceNumber) {
-        publish(() -> publisher.publishSnapshotEnd(instrumentId, sequenceNumber));
+        idleStrategy.reset();
+        while (retry(publisher.publishSnapshotEnd(instrumentId, sequenceNumber))) {
+        }
     }
 
     @Override
@@ -58,15 +69,14 @@ public final class PublishingMarketDataListener implements MarketDataListener {
     public void onMalformed(int templateId, int length) {
     }
 
-    private void publish(Supplier<SendResult> send) {
-        idleStrategy.reset();
-        SendResult result = send.get();
-        while (result == SendResult.RETRY_LATER) {
+    private boolean retry(SendResult result) {
+        if (result == SendResult.RETRY_LATER) {
             idleStrategy.idle();
-            result = send.get();
+            return true;
         }
         if (result != SendResult.ACCEPTED) {
             throw new IllegalStateException("Market data publication failed: " + result);
         }
+        return false;
     }
 }
