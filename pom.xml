@@ -15,6 +15,7 @@
     <modules>
         <module>transport</module>
         <module>market-data-protocol</module>
+        <module>bitfinex-json-codec</module>
         <module>trading-engine</module>
         <module>gateway-in</module>
         <module>gateway-out</module>
