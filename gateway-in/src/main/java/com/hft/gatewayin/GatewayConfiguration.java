@@ -134,7 +134,7 @@ public class GatewayConfiguration {
         }
         return new GatewayAgent(
                 marketDataRingBuffer,
-                new BitfinexBookParser(instrumentIdsBySymbol, bitfinexProperties.bookLength(), bitfinexSynchronizer),
+                new BitfinexBookParser(instrumentIdsBySymbol, bitfinexSynchronizer),
                 bitfinexSynchronizer,
                 marketDataPublication::isConnected,
                 marketDataProperties.drainLimit(),

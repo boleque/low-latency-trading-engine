@@ -34,7 +34,7 @@ class BitfinexBookParserTest {
     private static final long INSTRUMENT_ID = 1L;
 
     private final BitfinexBookListener listener = mock(BitfinexBookListener.class);
-    private final BitfinexBookParser parser = new BitfinexBookParser(Map.of("tBTCUSD", INSTRUMENT_ID), 25, listener);
+    private final BitfinexBookParser parser = new BitfinexBookParser(Map.of("tBTCUSD", INSTRUMENT_ID), listener);
 
     @Test
     void shouldIgnoreInfoEvent() {

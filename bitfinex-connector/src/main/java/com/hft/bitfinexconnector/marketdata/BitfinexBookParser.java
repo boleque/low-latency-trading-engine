@@ -7,14 +7,16 @@ import java.util.Objects;
 import org.agrona.DirectBuffer;
 
 import com.hft.bitfinexconnector.BitfinexParseException;
-import com.hft.bitfinexconnector.JsonFields;
 import com.hft.bitfinexconnector.JsonParseException;
+import com.hft.bitfinexconnector.JsonReader;
 
 public final class BitfinexBookParser {
 
-    private static final int EVENT_CAPACITY = 16;
-    private static final int CHANNEL_MESSAGE_SIZE = 3;
-    private static final int ORDER_SIZE = 3;
+    private static final int OTHER_EVENT = 0;
+    private static final int SUBSCRIBED_EVENT = 1;
+    private static final int CONF_EVENT = 2;
+    private static final int ERROR_EVENT = 3;
+    private static final int MISSING = -1;
 
     private static final byte[] EVENT = ascii("event");
     private static final byte[] SUBSCRIBED = ascii("subscribed");
@@ -34,14 +36,15 @@ public final class BitfinexBookParser {
     private final byte[][] symbols;
     private final long[] instrumentIds;
     private final BitfinexBookListener listener;
-    private final JsonFields message = new JsonFields(EVENT_CAPACITY);
-    private final JsonFields payload;
-    private final JsonFields order = new JsonFields(ORDER_SIZE);
+    private final JsonReader reader = new JsonReader();
     private DirectBuffer buffer;
     private int offset;
     private int length;
+    private long orderId;
+    private long price;
+    private long amount;
 
-    public BitfinexBookParser(Map<String, Long> instrumentIdsBySymbol, int bookLength, BitfinexBookListener listener) {
+    public BitfinexBookParser(Map<String, Long> instrumentIdsBySymbol, BitfinexBookListener listener) {
         this.symbols = new byte[instrumentIdsBySymbol.size()][];
         this.instrumentIds = new long[instrumentIdsBySymbol.size()];
         int i = 0;
@@ -50,7 +53,6 @@ public final class BitfinexBookParser {
             instrumentIds[i] = entry.getValue();
             i++;
         }
-        this.payload = new JsonFields(Math.max(2 * bookLength, ORDER_SIZE));
         this.listener = Objects.requireNonNull(listener, "listener");
     }
 
@@ -58,114 +60,174 @@ public final class BitfinexBookParser {
         this.buffer = buffer;
         this.offset = offset;
         this.length = length;
+        reader.wrap(buffer, offset, length);
         try {
-            message.split(buffer, offset, length);
-            if (message.isObject()) {
-                parseEvent();
-            } else {
+            if (reader.isArray()) {
                 parseChannelMessage();
+            } else {
+                parseEvent();
             }
+            reader.expectEnd();
         } catch (JsonParseException e) {
             throw new BitfinexParseException(e.getMessage() + ": " + text(), e);
         }
     }
 
-    private void parseEvent() {
-        int event = message.find(EVENT);
-        if (event < 0) {
-            return;
-        }
-        if (message.textEquals(event, SUBSCRIBED)) {
-            parseSubscribed();
-        } else if (message.textEquals(event, CONF)) {
-            listener.onConf(message.textEquals(require(STATUS), OK), message.readLong(require(FLAGS)));
-        } else if (message.textEquals(event, ERROR)) {
-            int text = require(MSG);
-            listener.onError((int) message.readLong(require(CODE)), buffer,
-                    message.textOffset(text), message.textLength(text));
-        }
-    }
-
-    private void parseSubscribed() {
-        if (!message.textEquals(require(PREC), RAW_BOOK)) {
-            throw error("Unsupported Bitfinex book precision");
-        }
-        long chanId = message.readLong(require(CHAN_ID));
-        listener.onSubscribed(chanId, instrumentId(require(SYMBOL)));
-    }
-
     private void parseChannelMessage() {
-        if (message.count() != CHANNEL_MESSAGE_SIZE) {
-            throw error("Unexpected Bitfinex message");
-        }
-        long chanId = message.readLong(0);
-        long sequence = message.readLong(2);
+        reader.beginArray();
+        long chanId = reader.readLong();
 
-        if (message.isText(1)) {
-            if (message.textEquals(1, HEARTBEAT)) {
-                listener.onHeartbeat(chanId, sequence);
-                return;
+        if (reader.isText()) {
+            reader.readText();
+            if (!reader.textEquals(HEARTBEAT)) {
+                throw error("Unsupported Bitfinex message");
             }
-            throw error("Unsupported Bitfinex message");
-        }
-        if (!message.isArray(1)) {
-            throw error("Unexpected Bitfinex payload");
-        }
-
-        payload.split(buffer, message.start(1), message.length(1));
-        if (payload.count() == 0 || payload.isArray(0)) {
-            parseSnapshot(chanId, sequence);
+            long sequence = reader.readLong();
+            reader.endArray();
+            listener.onHeartbeat(chanId, sequence);
             return;
         }
-        requireOrder(payload);
-        listener.onUpdate(chanId, sequence, payload.readLong(0), payload.readScaled(1), payload.readScaled(2));
+
+        reader.beginArray();
+        if (!reader.hasNext() || reader.isArray()) {
+            parseSnapshot(chanId);
+        } else {
+            parseUpdate(chanId);
+        }
     }
 
-    private void parseSnapshot(long chanId, long sequence) {
-        for (int i = 0; i < payload.count(); i++) {
-            splitOrder(i);
-            order.readLong(0);
-            order.readScaled(1);
-            order.readScaled(2);
-        }
+    private void parseUpdate(long chanId) {
+        orderId = reader.readLong();
+        price = reader.readScaled();
+        amount = reader.readScaled();
+        reader.endArray();
+        long sequence = reader.readLong();
+        reader.endArray();
+        listener.onUpdate(chanId, sequence, orderId, price, amount);
+    }
 
-        listener.onSnapshotStart(chanId, sequence, payload.count());
-        for (int i = 0; i < payload.count(); i++) {
-            splitOrder(i);
-            listener.onSnapshotOrder(order.readLong(0), order.readScaled(1), order.readScaled(2));
+    private void parseSnapshot(long chanId) {
+        int ordersStart = reader.position();
+        int count = 0;
+        while (reader.hasNext()) {
+            readOrder();
+            count++;
+        }
+        reader.endArray();
+        long sequence = reader.readLong();
+        reader.endArray();
+        int messageEnd = reader.position();
+
+        listener.onSnapshotStart(chanId, sequence, count);
+        reader.position(ordersStart);
+        for (int i = 0; i < count; i++) {
+            readOrder();
+            listener.onSnapshotOrder(orderId, price, amount);
         }
         listener.onSnapshotEnd();
+        reader.position(messageEnd);
     }
 
-    private void splitOrder(int index) {
-        if (!payload.isArray(index)) {
-            throw error("Unexpected Bitfinex order");
-        }
-        order.split(buffer, payload.start(index), payload.length(index));
-        requireOrder(order);
+    private void readOrder() {
+        reader.beginArray();
+        orderId = reader.readLong();
+        price = reader.readScaled();
+        amount = reader.readScaled();
+        reader.endArray();
     }
 
-    private void requireOrder(JsonFields fields) {
-        if (fields.isObject() || fields.count() != ORDER_SIZE) {
-            throw error("Unexpected Bitfinex order");
-        }
-    }
+    private void parseEvent() {
+        int event = OTHER_EVENT;
+        long chanId = MISSING;
+        int symbol = MISSING;
+        boolean rawBook = false;
+        boolean ok = false;
+        long flags = MISSING;
+        long code = MISSING;
+        int msgOffset = MISSING;
+        int msgLength = 0;
 
-    private long instrumentId(int symbol) {
-        for (int i = 0; i < symbols.length; i++) {
-            if (message.textEquals(symbol, symbols[i])) {
-                return instrumentIds[i];
+        reader.beginObject();
+        while (reader.hasNext()) {
+            reader.readKey();
+            if (reader.textEquals(EVENT)) {
+                reader.readText();
+                event = eventType();
+            } else if (reader.textEquals(CHAN_ID)) {
+                chanId = reader.readLong();
+            } else if (reader.textEquals(SYMBOL)) {
+                reader.readText();
+                symbol = symbolIndex();
+            } else if (reader.textEquals(PREC)) {
+                reader.readText();
+                rawBook = reader.textEquals(RAW_BOOK);
+            } else if (reader.textEquals(STATUS)) {
+                reader.readText();
+                ok = reader.textEquals(OK);
+            } else if (reader.textEquals(FLAGS)) {
+                flags = reader.readLong();
+            } else if (reader.textEquals(CODE)) {
+                code = reader.readLong();
+            } else if (reader.textEquals(MSG)) {
+                reader.readText();
+                msgOffset = reader.textOffset();
+                msgLength = reader.textLength();
+            } else {
+                reader.skip();
             }
         }
-        throw new IllegalStateException("Unknown Bitfinex symbol: " + text());
+        reader.endObject();
+
+        switch (event) {
+            case SUBSCRIBED_EVENT -> {
+                if (!rawBook) {
+                    throw error("Unsupported Bitfinex book precision");
+                }
+                if (chanId == MISSING) {
+                    throw error("Missing chanId");
+                }
+                if (symbol == MISSING) {
+                    throw new IllegalStateException("Unknown Bitfinex symbol: " + text());
+                }
+                listener.onSubscribed(chanId, instrumentIds[symbol]);
+            }
+            case CONF_EVENT -> {
+                if (flags == MISSING) {
+                    throw error("Missing flags");
+                }
+                listener.onConf(ok, flags);
+            }
+            case ERROR_EVENT -> {
+                if (code == MISSING || msgOffset == MISSING) {
+                    throw error("Missing code or msg");
+                }
+                listener.onError((int) code, buffer, msgOffset, msgLength);
+            }
+            default -> {
+            }
+        }
     }
 
-    private int require(byte[] key) {
-        int index = message.find(key);
-        if (index < 0) {
-            throw error("Missing " + new String(key, StandardCharsets.US_ASCII));
+    private int eventType() {
+        if (reader.textEquals(SUBSCRIBED)) {
+            return SUBSCRIBED_EVENT;
         }
-        return index;
+        if (reader.textEquals(CONF)) {
+            return CONF_EVENT;
+        }
+        if (reader.textEquals(ERROR)) {
+            return ERROR_EVENT;
+        }
+        return OTHER_EVENT;
+    }
+
+    private int symbolIndex() {
+        for (int i = 0; i < symbols.length; i++) {
+            if (reader.textEquals(symbols[i])) {
+                return i;
+            }
+        }
+        return MISSING;
     }
 
     private BitfinexParseException error(String reason) {
