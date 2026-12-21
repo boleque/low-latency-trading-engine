@@ -35,7 +35,7 @@ public final class BitfinexBookParser {
 
     private final byte[][] symbols;
     private final long[] instrumentIds;
-    private final BitfinexBookListener listener;
+    private final BitfinexBookHandler handler;
     private final JsonReader reader = new JsonReader();
     private DirectBuffer buffer;
     private int offset;
@@ -44,7 +44,7 @@ public final class BitfinexBookParser {
     private long price;
     private long amount;
 
-    public BitfinexBookParser(Map<String, Long> instrumentIdsBySymbol, BitfinexBookListener listener) {
+    public BitfinexBookParser(Map<String, Long> instrumentIdsBySymbol, BitfinexBookHandler handler) {
         this.symbols = new byte[instrumentIdsBySymbol.size()][];
         this.instrumentIds = new long[instrumentIdsBySymbol.size()];
         int i = 0;
@@ -53,7 +53,7 @@ public final class BitfinexBookParser {
             instrumentIds[i] = entry.getValue();
             i++;
         }
-        this.listener = Objects.requireNonNull(listener, "listener");
+        this.handler = Objects.requireNonNull(handler, "handler");
     }
 
     public void parse(DirectBuffer buffer, int offset, int length) {
@@ -84,7 +84,7 @@ public final class BitfinexBookParser {
             }
             long sequence = reader.readLong();
             reader.endArray();
-            listener.onHeartbeat(chanId, sequence);
+            handler.onHeartbeat(chanId, sequence);
             return;
         }
 
@@ -103,7 +103,7 @@ public final class BitfinexBookParser {
         reader.endArray();
         long sequence = reader.readLong();
         reader.endArray();
-        listener.onUpdate(chanId, sequence, orderId, price, amount);
+        handler.onUpdate(chanId, sequence, orderId, price, amount);
     }
 
     private void parseSnapshot(long chanId) {
@@ -118,13 +118,13 @@ public final class BitfinexBookParser {
         reader.endArray();
         int messageEnd = reader.position();
 
-        listener.onSnapshotStart(chanId, sequence, count);
+        handler.onSnapshotStart(chanId, sequence, count);
         reader.position(ordersStart);
         for (int i = 0; i < count; i++) {
             readOrder();
-            listener.onSnapshotOrder(orderId, price, amount);
+            handler.onSnapshotOrder(orderId, price, amount);
         }
-        listener.onSnapshotEnd();
+        handler.onSnapshotEnd();
         reader.position(messageEnd);
     }
 
@@ -189,19 +189,19 @@ public final class BitfinexBookParser {
                 if (symbol == MISSING) {
                     throw new IllegalStateException("Unknown Bitfinex symbol: " + text());
                 }
-                listener.onSubscribed(chanId, instrumentIds[symbol]);
+                handler.onSubscribed(chanId, instrumentIds[symbol]);
             }
             case CONF_EVENT -> {
                 if (flags == MISSING) {
                     throw error("Missing flags");
                 }
-                listener.onConf(ok, flags);
+                handler.onConf(ok, flags);
             }
             case ERROR_EVENT -> {
                 if (code == MISSING || msgOffset == MISSING) {
                     throw error("Missing code or msg");
                 }
-                listener.onError((int) code, buffer, msgOffset, msgLength);
+                handler.onError((int) code, buffer, msgOffset, msgLength);
             }
             default -> {
             }

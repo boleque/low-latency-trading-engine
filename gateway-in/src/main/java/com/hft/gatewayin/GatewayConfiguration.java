@@ -2,6 +2,7 @@ package com.hft.gatewayin;
 
 import java.net.http.HttpClient;
 import java.nio.ByteBuffer;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,8 +29,7 @@ import org.springframework.context.annotation.DependsOn;
 import com.hft.bitfinexconnector.BitfinexWebSocket;
 import com.hft.bitfinexconnector.marketdata.BitfinexBookCommands;
 import com.hft.bitfinexconnector.marketdata.BitfinexBookParser;
-import com.hft.bitfinexconnector.marketdata.BitfinexSynchronizer;
-import com.hft.bitfinexconnector.marketdata.BitfinexTranslator;
+import com.hft.bitfinexconnector.marketdata.BitfinexBookHandler;
 import com.hft.gatewayin.marketdata.PublishingMarketDataListener;
 import com.hft.gatewayin.metrics.GatewayMetrics;
 import com.hft.marketdata.MarketDataListener;
@@ -103,7 +103,7 @@ public class GatewayConfiguration {
     }
 
     @Bean
-    public BitfinexSynchronizer bitfinexSynchronizer(
+    public BitfinexBookHandler bitfinexBookHandler(
             Publication marketDataPublication,
             AtomicBoolean snapshotRequested,
             GatewayMetrics gatewayMetrics,
@@ -112,18 +112,18 @@ public class GatewayConfiguration {
         MarketDataListener listener = new PublishingMarketDataListener(
                 new MarketDataPublisher(marketDataPublication), marketDataProperties.idleStrategy().create());
 
-        Map<Long, BitfinexTranslator> translatorsByInstrumentId = new HashMap<>();
+        List<Long> instrumentIds = new ArrayList<>();
         for (ProductMapping product : bitfinexProperties.products()) {
-            translatorsByInstrumentId.put(product.instrumentId(), new BitfinexTranslator(product.instrumentId(), listener));
+            instrumentIds.add(product.instrumentId());
         }
-        return new BitfinexSynchronizer(translatorsByInstrumentId, snapshotRequested, gatewayMetrics::snapshotLoaded);
+        return new BitfinexBookHandler(instrumentIds, listener, snapshotRequested, gatewayMetrics::snapshotLoaded);
     }
 
     @Bean
     public GatewayAgent gatewayAgent(
             RingBuffer marketDataRingBuffer,
             Publication marketDataPublication,
-            BitfinexSynchronizer bitfinexSynchronizer,
+            BitfinexBookHandler bitfinexBookHandler,
             ErrorHandler gatewayErrorHandler,
             GatewayMetrics gatewayMetrics,
             BitfinexProperties bitfinexProperties,
@@ -134,8 +134,8 @@ public class GatewayConfiguration {
         }
         return new GatewayAgent(
                 marketDataRingBuffer,
-                new BitfinexBookParser(instrumentIdsBySymbol, bitfinexSynchronizer),
-                bitfinexSynchronizer,
+                new BitfinexBookParser(instrumentIdsBySymbol, bitfinexBookHandler),
+                bitfinexBookHandler,
                 marketDataPublication::isConnected,
                 marketDataProperties.drainLimit(),
                 gatewayErrorHandler,

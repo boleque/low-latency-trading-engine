@@ -1,6 +1,6 @@
 package com.hft.bitfinexconnector.marketdata;
 
-import java.util.Map;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.LongConsumer;
 
@@ -20,7 +20,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 
-class BitfinexSynchronizerTest {
+class BitfinexBookHandlerTest {
 
     private static final long INSTRUMENT_ID = 7L;
     private static final long CHAN_ID = 100L;
@@ -29,14 +29,15 @@ class BitfinexSynchronizerTest {
     private final MarketDataListener listener = mock(MarketDataListener.class);
     private final LongConsumer snapshotLoaded = mock(LongConsumer.class);
     private final AtomicBoolean snapshotRequested = new AtomicBoolean();
-    private final BitfinexSynchronizer synchronizer = new BitfinexSynchronizer(
-            Map.of(INSTRUMENT_ID, new BitfinexTranslator(INSTRUMENT_ID, listener)),
+    private final BitfinexBookHandler handler = new BitfinexBookHandler(
+            List.of(INSTRUMENT_ID),
+            listener,
             snapshotRequested,
             snapshotLoaded);
 
     @Test
     void shouldApplySnapshotAndForwardUpdates() {
-        synchronizer.onSubscribed(CHAN_ID, INSTRUMENT_ID);
+        handler.onSubscribed(CHAN_ID, INSTRUMENT_ID);
         snapshot(CHAN_ID, 1L);
         update(CHAN_ID, 2L, 11L);
 
@@ -52,7 +53,7 @@ class BitfinexSynchronizerTest {
     void shouldCountHeartbeatsInSequence() {
         live();
 
-        synchronizer.onHeartbeat(CHAN_ID, 2L);
+        handler.onHeartbeat(CHAN_ID, 2L);
         update(CHAN_ID, 3L, 11L);
 
         InOrder inOrder = inOrder(listener);
@@ -78,7 +79,7 @@ class BitfinexSynchronizerTest {
         update(CHAN_ID, 3L, 11L);
         snapshotRequested.set(false);
 
-        synchronizer.onSubscribed(NEW_CHAN_ID, INSTRUMENT_ID);
+        handler.onSubscribed(NEW_CHAN_ID, INSTRUMENT_ID);
         snapshot(NEW_CHAN_ID, 1L);
         update(NEW_CHAN_ID, 2L, 12L);
 
@@ -95,7 +96,7 @@ class BitfinexSynchronizerTest {
         update(CHAN_ID, 2L, 11L);
         clearInvocations(listener);
 
-        synchronizer.onSubscribed(NEW_CHAN_ID, INSTRUMENT_ID);
+        handler.onSubscribed(NEW_CHAN_ID, INSTRUMENT_ID);
         snapshot(NEW_CHAN_ID, 1L);
         update(CHAN_ID, 2L, 12L);
 
@@ -109,7 +110,7 @@ class BitfinexSynchronizerTest {
     void shouldRequestSnapshotAndDropUpdatesOnResynchronize() {
         live();
 
-        synchronizer.resynchronize();
+        handler.resynchronize();
         update(CHAN_ID, 2L, 11L);
 
         assertTrue(snapshotRequested.get());
@@ -120,7 +121,7 @@ class BitfinexSynchronizerTest {
     void shouldDropUpdatesAfterResetWithoutRequestingSnapshot() {
         live();
 
-        synchronizer.reset();
+        handler.reset();
         update(CHAN_ID, 2L, 11L);
 
         assertFalse(snapshotRequested.get());
@@ -129,40 +130,40 @@ class BitfinexSynchronizerTest {
 
     @Test
     void shouldAcceptConfWithSequenceNumbers() {
-        synchronizer.onConf(true, 65536L);
+        handler.onConf(true, 65536L);
 
         verifyNoInteractions(listener);
     }
 
     @Test
     void shouldRejectFailedConf() {
-        assertThrows(IllegalStateException.class, () -> synchronizer.onConf(false, 65536L));
+        assertThrows(IllegalStateException.class, () -> handler.onConf(false, 65536L));
     }
 
     @Test
     void shouldRejectConfWithoutSequenceNumbers() {
-        assertThrows(IllegalStateException.class, () -> synchronizer.onConf(true, 0L));
+        assertThrows(IllegalStateException.class, () -> handler.onConf(true, 0L));
     }
 
     @Test
     void shouldRejectUnknownInstrument() {
-        assertThrows(IllegalStateException.class, () -> synchronizer.onSubscribed(CHAN_ID, 8L));
+        assertThrows(IllegalStateException.class, () -> handler.onSubscribed(CHAN_ID, 8L));
     }
 
     private void live() {
-        synchronizer.onSubscribed(CHAN_ID, INSTRUMENT_ID);
+        handler.onSubscribed(CHAN_ID, INSTRUMENT_ID);
         snapshot(CHAN_ID, 1L);
         clearInvocations(listener);
     }
 
     private void snapshot(long chanId, long sequence) {
-        synchronizer.onSnapshotStart(chanId, sequence, 1);
-        synchronizer.onSnapshotOrder(10L, 10_000_000_000L, 100_000_000L);
-        synchronizer.onSnapshotEnd();
+        handler.onSnapshotStart(chanId, sequence, 1);
+        handler.onSnapshotOrder(10L, 10_000_000_000L, 100_000_000L);
+        handler.onSnapshotEnd();
     }
 
     private void update(long chanId, long sequence, long orderId) {
-        synchronizer.onUpdate(chanId, sequence, orderId, 10_000_000_000L, 100_000_000L);
+        handler.onUpdate(chanId, sequence, orderId, 10_000_000_000L, 100_000_000L);
     }
 
     private void verifySnapshot(InOrder inOrder) {

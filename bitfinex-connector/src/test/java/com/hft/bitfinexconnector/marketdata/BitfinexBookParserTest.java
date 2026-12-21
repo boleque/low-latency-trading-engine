@@ -33,15 +33,15 @@ class BitfinexBookParserTest {
     private static final long CHAN_ID = 259447L;
     private static final long INSTRUMENT_ID = 1L;
 
-    private final BitfinexBookListener listener = mock(BitfinexBookListener.class);
-    private final BitfinexBookParser parser = new BitfinexBookParser(Map.of("tBTCUSD", INSTRUMENT_ID), listener);
+    private final BitfinexBookHandler handler = mock(BitfinexBookHandler.class);
+    private final BitfinexBookParser parser = new BitfinexBookParser(Map.of("tBTCUSD", INSTRUMENT_ID), handler);
 
     @Test
     void shouldIgnoreInfoEvent() {
         parse("""
                 {"event":"info","version":2,"serverId":"5cf15220-12a5-40a4-9980-f71aaf603add","platform":{"status":1}}""");
 
-        verifyNoInteractions(listener);
+        verifyNoInteractions(handler);
     }
 
     @Test
@@ -49,7 +49,7 @@ class BitfinexBookParserTest {
         parse("""
                 {"event":"conf","status":"OK","flags":65536}""");
 
-        verify(listener).onConf(true, 65536L);
+        verify(handler).onConf(true, 65536L);
     }
 
     @Test
@@ -57,7 +57,7 @@ class BitfinexBookParserTest {
         parse("""
                 {"event":"subscribed","channel":"book","chanId":259447,"symbol":"tBTCUSD","prec":"R0","freq":"F0","len":"25","pair":"BTCUSD"}""");
 
-        verify(listener).onSubscribed(CHAN_ID, INSTRUMENT_ID);
+        verify(handler).onSubscribed(CHAN_ID, INSTRUMENT_ID);
     }
 
     @Test
@@ -67,7 +67,7 @@ class BitfinexBookParserTest {
 
         ArgumentCaptor<Integer> offset = ArgumentCaptor.forClass(Integer.class);
         ArgumentCaptor<Integer> length = ArgumentCaptor.forClass(Integer.class);
-        verify(listener).onError(eq(10300), eq(buffer), offset.capture(), length.capture());
+        verify(handler).onError(eq(10300), eq(buffer), offset.capture(), length.capture());
         assertEquals("symbol: invalid", buffer.getStringWithoutLengthAscii(offset.getValue(), length.getValue()));
     }
 
@@ -75,12 +75,12 @@ class BitfinexBookParserTest {
     void shouldParseSnapshot() throws IOException {
         parse(resource("bitfinex/book-snapshot.json"));
 
-        InOrder inOrder = inOrder(listener);
-        inOrder.verify(listener).onSnapshotStart(CHAN_ID, 2L, 50);
-        inOrder.verify(listener).onSnapshotOrder(251673445677L, 4_629_300_000_000L, 3_312_000L);
-        inOrder.verify(listener).onSnapshotOrder(251673434936L, 4_634_700_000_000L, -37_385_721L);
-        inOrder.verify(listener).onSnapshotEnd();
-        verify(listener, times(50)).onSnapshotOrder(anyLong(), anyLong(), anyLong());
+        InOrder inOrder = inOrder(handler);
+        inOrder.verify(handler).onSnapshotStart(CHAN_ID, 2L, 50);
+        inOrder.verify(handler).onSnapshotOrder(251673445677L, 4_629_300_000_000L, 3_312_000L);
+        inOrder.verify(handler).onSnapshotOrder(251673434936L, 4_634_700_000_000L, -37_385_721L);
+        inOrder.verify(handler).onSnapshotEnd();
+        verify(handler, times(50)).onSnapshotOrder(anyLong(), anyLong(), anyLong());
     }
 
     @Test
@@ -88,10 +88,10 @@ class BitfinexBookParserTest {
         parse("""
                 [259447,[],2]""");
 
-        InOrder inOrder = inOrder(listener);
-        inOrder.verify(listener).onSnapshotStart(CHAN_ID, 2L, 0);
-        inOrder.verify(listener).onSnapshotEnd();
-        verifyNoMoreInteractions(listener);
+        InOrder inOrder = inOrder(handler);
+        inOrder.verify(handler).onSnapshotStart(CHAN_ID, 2L, 0);
+        inOrder.verify(handler).onSnapshotEnd();
+        verifyNoMoreInteractions(handler);
     }
 
     @Test
@@ -99,7 +99,7 @@ class BitfinexBookParserTest {
         assertThrows(BitfinexParseException.class, () -> parse("""
                 [259447,[[1,100,1],[2,null,1]],2]"""));
 
-        verifyNoInteractions(listener);
+        verifyNoInteractions(handler);
     }
 
     @Test
@@ -107,7 +107,7 @@ class BitfinexBookParserTest {
         parse("""
                 [259447,[251673450487,46294,0.10335105],15]""");
 
-        verify(listener).onUpdate(CHAN_ID, 15L, 251673450487L, 4_629_400_000_000L, 10_335_105L);
+        verify(handler).onUpdate(CHAN_ID, 15L, 251673450487L, 4_629_400_000_000L, 10_335_105L);
     }
 
     @Test
@@ -115,7 +115,7 @@ class BitfinexBookParserTest {
         parse("""
                 [259447,[251673436834,46349,-0.43677026],20]""");
 
-        verify(listener).onUpdate(CHAN_ID, 20L, 251673436834L, 4_634_900_000_000L, -43_677_026L);
+        verify(handler).onUpdate(CHAN_ID, 20L, 251673436834L, 4_634_900_000_000L, -43_677_026L);
     }
 
     @Test
@@ -123,7 +123,7 @@ class BitfinexBookParserTest {
         parse("""
                 [259447,[251673450413,0,-1],13]""");
 
-        verify(listener).onUpdate(CHAN_ID, 13L, 251673450413L, 0L, -100_000_000L);
+        verify(handler).onUpdate(CHAN_ID, 13L, 251673450413L, 0L, -100_000_000L);
     }
 
     @Test
@@ -131,7 +131,7 @@ class BitfinexBookParserTest {
         parse("""
                 [259448,[251669384833,3712.2,-3.2268083],4]""");
 
-        verify(listener).onUpdate(259448L, 4L, 251669384833L, 371_220_000_000L, -322_680_830L);
+        verify(handler).onUpdate(259448L, 4L, 251669384833L, 371_220_000_000L, -322_680_830L);
     }
 
     @Test
@@ -139,7 +139,7 @@ class BitfinexBookParserTest {
         parse("""
                 [259447,"hb",886]""");
 
-        verify(listener).onHeartbeat(CHAN_ID, 886L);
+        verify(handler).onHeartbeat(CHAN_ID, 886L);
     }
 
     @Test
@@ -200,7 +200,7 @@ class BitfinexBookParserTest {
     void shouldRejectUnknownSymbol() {
         assertThrows(IllegalStateException.class, () -> parse("""
                 {"event":"subscribed","channel":"book","chanId":259447,"symbol":"tETHUSD","prec":"R0","freq":"F0","len":"25","pair":"ETHUSD"}"""));
-        verify(listener, times(0)).onSubscribed(anyLong(), anyLong());
+        verify(handler, times(0)).onSubscribed(anyLong(), anyLong());
     }
 
     @ParameterizedTest
@@ -211,7 +211,7 @@ class BitfinexBookParserTest {
 
     private void assertRejected(String json) {
         assertThrows(BitfinexParseException.class, () -> parse(json));
-        verify(listener, times(0)).onError(anyInt(), any(), anyInt(), anyInt());
+        verify(handler, times(0)).onError(anyInt(), any(), anyInt(), anyInt());
     }
 
     private DirectBuffer parse(String json) {

@@ -10,15 +10,15 @@ import org.agrona.concurrent.MessageHandler;
 import org.agrona.concurrent.ringbuffer.RingBuffer;
 
 import com.hft.bitfinexconnector.BitfinexRecordType;
+import com.hft.bitfinexconnector.marketdata.BitfinexBookHandler;
 import com.hft.bitfinexconnector.marketdata.BitfinexBookParser;
-import com.hft.bitfinexconnector.marketdata.BitfinexSynchronizer;
 import com.hft.gatewayin.metrics.GatewayMetrics;
 
 public final class GatewayAgent implements Agent {
 
     private final RingBuffer ringBuffer;
     private final BitfinexBookParser parser;
-    private final BitfinexSynchronizer synchronizer;
+    private final BitfinexBookHandler bookHandler;
     private final BooleanSupplier engineConnected;
     private final int drainLimit;
     private final ErrorHandler errorHandler;
@@ -29,14 +29,14 @@ public final class GatewayAgent implements Agent {
     public GatewayAgent(
             RingBuffer ringBuffer,
             BitfinexBookParser parser,
-            BitfinexSynchronizer synchronizer,
+            BitfinexBookHandler bookHandler,
             BooleanSupplier engineConnected,
             int drainLimit,
             ErrorHandler errorHandler,
             GatewayMetrics metrics) {
         this.ringBuffer = Objects.requireNonNull(ringBuffer, "ringBuffer");
         this.parser = Objects.requireNonNull(parser, "parser");
-        this.synchronizer = Objects.requireNonNull(synchronizer, "synchronizer");
+        this.bookHandler = Objects.requireNonNull(bookHandler, "bookHandler");
         this.engineConnected = Objects.requireNonNull(engineConnected, "engineConnected");
         if (drainLimit <= 0) {
             throw new IllegalArgumentException("drainLimit must be positive: " + drainLimit);
@@ -58,7 +58,7 @@ public final class GatewayAgent implements Agent {
         }
 
         if (resynchronizationPending) {
-            synchronizer.resynchronize();
+            bookHandler.resynchronize();
             resynchronizationPending = false;
         }
         return ringBuffer.read(processor, drainLimit);
@@ -73,7 +73,7 @@ public final class GatewayAgent implements Agent {
         try {
             switch (recordType) {
                 case BitfinexRecordType.MESSAGE -> parser.parse(buffer, index, length);
-                case BitfinexRecordType.DISCONNECTED -> synchronizer.reset();
+                case BitfinexRecordType.DISCONNECTED -> bookHandler.reset();
                 default -> { }
             }
         } catch (Exception e) {
