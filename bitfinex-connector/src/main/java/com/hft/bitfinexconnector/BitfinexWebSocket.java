@@ -30,10 +30,15 @@ import io.netty.handler.codec.http.websocketx.WebSocketFrameAggregator;
 import io.netty.handler.codec.http.websocketx.WebSocketVersion;
 import io.netty.handler.ssl.SslContext;
 import io.netty.handler.ssl.SslContextBuilder;
+import org.agrona.DirectBuffer;
 import org.agrona.ErrorHandler;
+import org.agrona.MutableDirectBuffer;
 import org.agrona.concurrent.EpochClock;
+import org.agrona.concurrent.MessageHandler;
 import org.agrona.concurrent.UnsafeBuffer;
 import org.agrona.concurrent.ringbuffer.RingBuffer;
+
+import static com.hft.bitfinexconnector.BitfinexRecordType.MESSAGE;
 
 public final class BitfinexWebSocket {
 
@@ -44,6 +49,10 @@ public final class BitfinexWebSocket {
 
     private final RingBuffer inboundRingBuffer;
     private final RingBuffer outboundRingBuffer;
+    private final AtomicBoolean drainScheduled = new AtomicBoolean();
+    private final Runnable drainTask = this::drain;
+    private final MessageHandler frameWriter = this::writeFrame;
+    private final UnsafeBuffer outboundView = new UnsafeBuffer(0, 0);
     private final Supplier<List<String>> openMessages;
     private final AtomicBoolean reconnectRequested;
     private final EpochClock clock;
@@ -103,6 +112,31 @@ public final class BitfinexWebSocket {
                     }
                 });
         connect();
+    }
+
+    public boolean send(DirectBuffer buffer, int offset, int length) {
+        if (channel == null || !outboundRingBuffer.write(MESSAGE, buffer, offset, length)) {
+            return false;
+        }
+        if (drainScheduled.compareAndSet(false, true)) {
+            channel.eventLoop().execute(drainTask);
+        }
+        return true;
+    }
+
+    private void drain() {
+        drainScheduled.set(false);
+        if (outboundRingBuffer.read(frameWriter) > 0) {
+            channel.flush();
+        }
+    }
+
+    private void writeFrame(int type, MutableDirectBuffer buffer, int index, int length) {
+        ByteBuf content = channel.alloc().directBuffer(length);
+        outboundView.wrap(content.memoryAddress(), length);
+        outboundView.putBytes(0, buffer, index, length);
+        content.writerIndex(length);
+        channel.write(new TextWebSocketFrame(content), channel.voidPromise());
     }
 
     private void initPipeline(SocketChannel socketChannel) {
@@ -194,7 +228,7 @@ public final class BitfinexWebSocket {
             }
             lastMessageTime = clock.time();
             ByteBuf content = frame.content();
-            if (!inboundRingBuffer.write(BitfinexRecordType.MESSAGE, wrap(content), 0, content.readableBytes())) {
+            if (!inboundRingBuffer.write(MESSAGE, wrap(content), 0, content.readableBytes())) {
                 messageDropped.run();
             }
         }
