@@ -14,11 +14,20 @@ import java.util.function.Supplier;
 
 import io.netty.bootstrap.Bootstrap;
 import io.netty.channel.Channel;
+import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInitializer;
 import io.netty.channel.EventLoopGroup;
+import io.netty.channel.SimpleChannelInboundHandler;
 import io.netty.channel.nio.NioEventLoopGroup;
 import io.netty.channel.socket.SocketChannel;
 import io.netty.channel.socket.nio.NioSocketChannel;
+import io.netty.handler.codec.http.HttpClientCodec;
+import io.netty.handler.codec.http.HttpObjectAggregator;
+import io.netty.handler.codec.http.websocketx.TextWebSocketFrame;
+import io.netty.handler.codec.http.websocketx.WebSocketClientProtocolConfig;
+import io.netty.handler.codec.http.websocketx.WebSocketClientProtocolHandler;
+import io.netty.handler.codec.http.websocketx.WebSocketFrameAggregator;
+import io.netty.handler.codec.http.websocketx.WebSocketVersion;
 import io.netty.handler.ssl.SslContext;
 import org.agrona.ErrorHandler;
 import org.agrona.concurrent.EpochClock;
@@ -28,6 +37,9 @@ import org.agrona.concurrent.ringbuffer.RingBuffer;
 public final class BitfinexWebSocket implements WebSocket.Listener {
 
     private static final UnsafeBuffer EMPTY = new UnsafeBuffer(new byte[0]);
+    private static final int HTTPS_PORT = 443;
+    // https://github.com/netty/netty/blob/4.1/example/src/main/java/io/netty/example/http/websocketx/client/WebSocketClient.java
+    private static final int HANDSHAKE_RESPONSE_LENGTH = 8192;
 
     private final RingBuffer ringBuffer;
     private final Supplier<List<String>> openMessages;
@@ -85,6 +97,25 @@ public final class BitfinexWebSocket implements WebSocket.Listener {
     }
 
     private void initPipeline(SocketChannel socketChannel) {
+        socketChannel.pipeline().addLast(
+                sslContext.newHandler(socketChannel.alloc(), uri.getHost(), port()),
+                new HttpClientCodec(),
+                new HttpObjectAggregator(HANDSHAKE_RESPONSE_LENGTH),
+                new WebSocketClientProtocolHandler(handshakeConfig()),
+                new WebSocketFrameAggregator(ringBuffer.maxMsgLength()),
+                new FrameHandler());
+    }
+
+    private WebSocketClientProtocolConfig handshakeConfig() {
+        return WebSocketClientProtocolConfig.newBuilder()
+                .webSocketUri(uri)
+                .version(WebSocketVersion.V13)
+                .maxFramePayloadLength(ringBuffer.maxMsgLength())
+                .build();
+    }
+
+    private int port() {
+        return uri.getPort() == -1 ? HTTPS_PORT : uri.getPort();
     }
 
     public void stop() {
@@ -200,6 +231,13 @@ public final class BitfinexWebSocket implements WebSocket.Listener {
     private void reconnectIfRunning() {
         if (!stopped) {
             connect();
+        }
+    }
+
+    private final class FrameHandler extends SimpleChannelInboundHandler<TextWebSocketFrame> {
+
+        @Override
+        protected void channelRead0(ChannelHandlerContext context, TextWebSocketFrame frame) {
         }
     }
 }
