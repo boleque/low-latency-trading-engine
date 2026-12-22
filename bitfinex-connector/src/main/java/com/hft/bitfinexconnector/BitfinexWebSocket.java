@@ -3,6 +3,7 @@ package com.hft.bitfinexconnector;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
+import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CompletionException;
@@ -11,6 +12,10 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 
+import io.netty.bootstrap.Bootstrap;
+import io.netty.channel.Channel;
+import io.netty.channel.EventLoopGroup;
+import io.netty.handler.ssl.SslContext;
 import org.agrona.ErrorHandler;
 import org.agrona.concurrent.EpochClock;
 import org.agrona.concurrent.UnsafeBuffer;
@@ -18,22 +23,22 @@ import org.agrona.concurrent.ringbuffer.RingBuffer;
 
 public final class BitfinexWebSocket implements WebSocket.Listener {
 
-    private static final byte NON_ASCII = '?';
     private static final UnsafeBuffer EMPTY = new UnsafeBuffer(new byte[0]);
 
     private final RingBuffer ringBuffer;
     private final Supplier<List<String>> openMessages;
     private final AtomicBoolean reconnectRequested;
     private final EpochClock clock;
-    private final HttpClient httpClient;
     private final URI uri;
-    private final Executor reconnectExecutor;
+    private final Duration reconnectDelay;
     private final ErrorHandler errorHandler;
     private final Runnable messageDropped;
-    private final UnsafeBuffer message;
-    private int messageLength;
-    private boolean messageTooLong;
-    private volatile WebSocket webSocket;
+    private final SslContext sslContext;
+    private final UnsafeBuffer message = new UnsafeBuffer(0, 0);
+    private final byte[] staging;
+    private EventLoopGroup group;
+    private Bootstrap bootstrap;
+    private volatile Channel channel;
     private volatile boolean stopped;
     private volatile long lastMessageTime;
 
