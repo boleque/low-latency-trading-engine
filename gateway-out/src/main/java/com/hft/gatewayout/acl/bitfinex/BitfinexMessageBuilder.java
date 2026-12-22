@@ -8,6 +8,8 @@ import org.agrona.collections.Long2ObjectHashMap;
 
 public final class BitfinexMessageBuilder {
 
+    public static final int POST_ONLY_FLAG = 4096;
+
     private static final int SCALE = 8;
     private static final long SCALE_FACTOR = 100_000_000L;
 
@@ -19,7 +21,7 @@ public final class BitfinexMessageBuilder {
     private static final byte[] SYMBOL = ascii(",\"symbol\":\"");
     private static final byte[] AMOUNT = ascii("\",\"amount\":\"");
     private static final byte[] PRICE = ascii("\",\"price\":\"");
-    private static final byte[] STRING_END = ascii("\"");
+    private static final byte[] FLAGS = ascii("\",\"flags\":");
     private static final byte[] ID = ascii("\"id\":");
 
     private static final byte[] AUTH_START = ascii("{\"event\":\"auth\",\"apiKey\":\"");
@@ -66,7 +68,7 @@ public final class BitfinexMessageBuilder {
     }
 
     public int newOrder(MutableDirectBuffer buffer, int offset,
-                        long cid, long instrumentId, long amount, long price) {
+                        long cid, long instrumentId, long amount, long price, int flags) {
         byte[] symbol = symbolsByInstrumentId.get(instrumentId);
         if (symbol == null) {
             throw new IllegalArgumentException("Unknown instrumentId: " + instrumentId);
@@ -82,7 +84,8 @@ public final class BitfinexMessageBuilder {
         position += putScaled(buffer, position, amount);
         position += putBytes(buffer, position, PRICE);
         position += putScaled(buffer, position, price);
-        position += putBytes(buffer, position, STRING_END);
+        position += putBytes(buffer, position, FLAGS);
+        position += buffer.putIntAscii(position, flags);
         position += putBytes(buffer, position, MESSAGE_END);
         return position - offset;
     }
