@@ -52,7 +52,6 @@ public final class BitfinexWebSocket {
     private final Runnable messageDropped;
     private final SslContext sslContext;
     private final UnsafeBuffer message = new UnsafeBuffer(0, 0);
-    private final byte[] staging;
     private EventLoopGroup group;
     private Bootstrap bootstrap;
     private volatile Channel channel;
@@ -77,7 +76,6 @@ public final class BitfinexWebSocket {
         this.errorHandler = Objects.requireNonNull(errorHandler, "errorHandler");
         this.messageDropped = Objects.requireNonNull(messageDropped, "messageDropped");
         this.sslContext = createSslContext();
-        this.staging = new byte[ringBuffer.maxMsgLength()];
         this.lastMessageTime = clock.time();
     }
 
@@ -219,15 +217,10 @@ public final class BitfinexWebSocket {
         }
 
         private UnsafeBuffer wrap(ByteBuf content) {
-            int length = content.readableBytes();
-            if (content.hasMemoryAddress()) {
-                message.wrap(content.memoryAddress() + content.readerIndex(), length);
-            } else if (content.hasArray()) {
-                message.wrap(content.array(), content.arrayOffset() + content.readerIndex(), length);
-            } else {
-                content.getBytes(content.readerIndex(), staging, 0, length);
-                message.wrap(staging, 0, length);
+            if (!content.hasMemoryAddress()) {
+                throw new IllegalStateException("Frame buffer has no memory address");
             }
+            message.wrap(content.memoryAddress() + content.readerIndex(), content.readableBytes());
             return message;
         }
     }
