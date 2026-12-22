@@ -7,6 +7,7 @@ import org.agrona.collections.Long2ObjectHashMap;
 import org.agrona.concurrent.EpochClock;
 
 import com.hft.order.OrderCommandPublisher;
+import com.hft.transport.SendResult;
 import com.hft.tradingengine.strategy.Direction;
 import com.hft.tradingengine.strategy.SignalListener;
 
@@ -47,12 +48,31 @@ public final class OrderManager implements SignalListener {
         if (instrumentState == null || instrumentState.orderState != OrderState.NONE) {
             return;
         }
-        long nextClientOrderId = nextClientOrderId();
+        Side side;
+        long price;
+        long quantity;
         if (direction == Direction.BUY && instrumentState.position == 0) {
-            orderCommandPublisher.publishNewOrder(nextClientOrderId, instrumentId, Side.BUY, bidPrice, orderQuantity, true);
+            side = Side.BUY;
+            price = bidPrice;
+            quantity = orderQuantity;
         } else if (direction == Direction.SELL && instrumentState.position > 0) {
-            orderCommandPublisher.publishNewOrder(nextClientOrderId, instrumentId, Side.SELL, askPrice, orderQuantity, true);
+            side = Side.SELL;
+            price = askPrice;
+            quantity = instrumentState.position;
+        } else {
+            return;
         }
+
+        long clientOrderId = nextClientOrderId();
+        SendResult result = orderCommandPublisher.publishNewOrder(clientOrderId, instrumentId, side, price, quantity, true);
+        if (result != SendResult.ACCEPTED) {
+            return;
+        }
+        instrumentState.clientOrderId = clientOrderId;
+        instrumentState.side = side;
+        instrumentState.price = price;
+        instrumentState.quantity = quantity;
+        instrumentState.orderState = OrderState.PENDING_NEW;
     }
 
     private long nextClientOrderId() {

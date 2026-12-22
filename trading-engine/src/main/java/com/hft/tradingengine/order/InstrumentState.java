@@ -1,6 +1,6 @@
 package com.hft.tradingengine.order;
 
-import com.hft.tradingengine.orderbook.Side;
+import com.hft.order.sbe.Side;
 
 /**
  * What OrderManager knows about one instrument: position and single current order.
