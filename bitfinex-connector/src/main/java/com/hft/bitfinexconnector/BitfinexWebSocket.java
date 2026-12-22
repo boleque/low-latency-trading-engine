@@ -247,6 +247,25 @@ public final class BitfinexWebSocket implements WebSocket.Listener {
     private final class FrameHandler extends SimpleChannelInboundHandler<TextWebSocketFrame> {
 
         @Override
+        public void userEventTriggered(ChannelHandlerContext context, Object event) {
+            if (event != WebSocketClientProtocolHandler.ClientHandshakeStateEvent.HANDSHAKE_COMPLETE) {
+                context.fireUserEventTriggered(event);
+                return;
+            }
+            if (stopped) {
+                context.close();
+                return;
+            }
+            channel = context.channel();
+            reconnectRequested.set(false);
+            writeEvent(BitfinexRecordType.CONNECTED);
+            for (String text : openMessages.get()) {
+                context.write(new TextWebSocketFrame(text));
+            }
+            context.flush();
+        }
+
+        @Override
         protected void channelRead0(ChannelHandlerContext context, TextWebSocketFrame frame) {
         }
     }
