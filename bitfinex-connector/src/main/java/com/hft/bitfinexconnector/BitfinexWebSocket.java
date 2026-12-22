@@ -14,7 +14,11 @@ import java.util.function.Supplier;
 
 import io.netty.bootstrap.Bootstrap;
 import io.netty.channel.Channel;
+import io.netty.channel.ChannelInitializer;
 import io.netty.channel.EventLoopGroup;
+import io.netty.channel.nio.NioEventLoopGroup;
+import io.netty.channel.socket.SocketChannel;
+import io.netty.channel.socket.nio.NioSocketChannel;
 import io.netty.handler.ssl.SslContext;
 import org.agrona.ErrorHandler;
 import org.agrona.concurrent.EpochClock;
@@ -67,7 +71,20 @@ public final class BitfinexWebSocket implements WebSocket.Listener {
 
     public void start() {
         lastMessageTime = clock.time();
+        group = new NioEventLoopGroup(1);
+        bootstrap = new Bootstrap()
+                .group(group)
+                .channel(NioSocketChannel.class)
+                .handler(new ChannelInitializer<SocketChannel>() {
+                    @Override
+                    protected void initChannel(SocketChannel socketChannel) {
+                        initPipeline(socketChannel);
+                    }
+                });
         connect();
+    }
+
+    private void initPipeline(SocketChannel socketChannel) {
     }
 
     public void stop() {
