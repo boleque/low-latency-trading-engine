@@ -52,6 +52,7 @@ public final class BitfinexWebSocket {
     private final AtomicBoolean drainScheduled = new AtomicBoolean();
     private final Runnable drainTask = this::drain;
     private final MessageHandler frameWriter = this::writeFrame;
+    private final MessageHandler discarder = (type, buffer, index, length) -> { };
     private final UnsafeBuffer outboundView = new UnsafeBuffer(0, 0);
     private final Supplier<List<String>> openMessages;
     private final AtomicBoolean reconnectRequested;
@@ -115,19 +116,35 @@ public final class BitfinexWebSocket {
     }
 
     public boolean send(DirectBuffer buffer, int offset, int length) {
-        if (channel == null || !outboundRingBuffer.write(MESSAGE, buffer, offset, length)) {
+        Channel current = channel;
+        if (current == null || !outboundRingBuffer.write(MESSAGE, buffer, offset, length)) {
             return false;
         }
         if (drainScheduled.compareAndSet(false, true)) {
-            channel.eventLoop().execute(drainTask);
+            current.eventLoop().execute(drainTask);
         }
         return true;
     }
 
     private void drain() {
         drainScheduled.set(false);
-        if (outboundRingBuffer.read(frameWriter) > 0) {
-            channel.flush();
+        Channel current = channel;
+        if (current == null) {
+            discardOutbound();
+            return;
+        }
+        int written = 0;
+        int read;
+        while ((read = outboundRingBuffer.read(frameWriter)) > 0) {
+            written += read;
+        }
+        if (written > 0) {
+            current.flush();
+        }
+    }
+
+    private void discardOutbound() {
+        while (outboundRingBuffer.read(discarder) > 0) {
         }
     }
 
@@ -237,6 +254,7 @@ public final class BitfinexWebSocket {
         public void channelInactive(ChannelHandlerContext context) {
             Channel previous = channel;
             channel = null;
+            discardOutbound();
             if (stopped) {
                 return;
             }
