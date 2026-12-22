@@ -39,6 +39,7 @@ public class GatewayConfiguration {
     private static final Logger LOGGER = LoggerFactory.getLogger(GatewayConfiguration.class);
     private static final int AGENT_PHASE = 0;
     private static final int WEBSOCKET_PHASE = 1;
+    private static final int OUTBOUND_RING_BUFFER_CAPACITY = 4096;
 
     @Bean
     public AeronResources aeronResources(MarketDataProperties properties) {
@@ -62,6 +63,12 @@ public class GatewayConfiguration {
     }
 
     @Bean
+    public RingBuffer outboundRingBuffer() {
+        return new OneToOneRingBuffer(new UnsafeBuffer(ByteBuffer.allocateDirect(
+                OUTBOUND_RING_BUFFER_CAPACITY + RingBufferDescriptor.TRAILER_LENGTH)));
+    }
+
+    @Bean
     public AtomicBoolean snapshotRequested() {
         return new AtomicBoolean();
     }
@@ -75,6 +82,7 @@ public class GatewayConfiguration {
     @DependsOn("gatewayAgent")
     public BitfinexWebSocket bitfinexWebSocket(
             RingBuffer inboundRingBuffer,
+            RingBuffer outboundRingBuffer,
             AtomicBoolean snapshotRequested,
             ErrorHandler gatewayErrorHandler,
             GatewayMetrics gatewayMetrics,
@@ -82,6 +90,7 @@ public class GatewayConfiguration {
         List<String> openMessages = BitfinexBookCommands.openMessages(properties.symbols(), properties.bookLength());
         BitfinexWebSocket webSocket = new BitfinexWebSocket(
                 inboundRingBuffer,
+                outboundRingBuffer,
                 () -> openMessages,
                 snapshotRequested,
                 SystemEpochClock.INSTANCE,
