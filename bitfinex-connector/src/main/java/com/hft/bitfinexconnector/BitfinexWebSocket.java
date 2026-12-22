@@ -2,14 +2,9 @@ package com.hft.bitfinexconnector;
 
 import java.io.UncheckedIOException;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.WebSocket;
 import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
-import java.util.concurrent.CompletionException;
-import java.util.concurrent.CompletionStage;
-import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
@@ -18,6 +13,7 @@ import javax.net.ssl.SSLException;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
+import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInitializer;
 import io.netty.channel.EventLoopGroup;
@@ -39,7 +35,7 @@ import org.agrona.concurrent.EpochClock;
 import org.agrona.concurrent.UnsafeBuffer;
 import org.agrona.concurrent.ringbuffer.RingBuffer;
 
-public final class BitfinexWebSocket implements WebSocket.Listener {
+public final class BitfinexWebSocket {
 
     private static final UnsafeBuffer EMPTY = new UnsafeBuffer(new byte[0]);
     private static final int HTTPS_PORT = 443;
@@ -132,29 +128,11 @@ public final class BitfinexWebSocket implements WebSocket.Listener {
 
     public void stop() {
         stopped = true;
-        WebSocket current = webSocket;
-        if (current != null) {
-            current.abort();
-        }
-    }
-
-    @Override
-    public void onOpen(WebSocket webSocket) {
-        this.webSocket = webSocket;
-        if (stopped) {
-            webSocket.abort();
-            return;
-        }
-        reconnectRequested.set(false);
-        writeEvent(BitfinexRecordType.CONNECTED);
-        for (String text : openMessages.get()) {
-            webSocket.sendText(text, true);
-        }
-        webSocket.request(1);
+        group.shutdownGracefully(0, 5, TimeUnit.SECONDS).syncUninterruptibly();
     }
 
     public boolean isConnected() {
-        return webSocket != null && !stopped;
+        return channel != null;
     }
 
     public double idleSeconds() {
@@ -168,14 +146,13 @@ public final class BitfinexWebSocket implements WebSocket.Listener {
     }
 
     private void connect() {
-        httpClient.newWebSocketBuilder().buildAsync(uri, this)
-                .whenComplete((ignored, failure) -> {
-                    if (failure != null) {
-                        reconnect(failure instanceof CompletionException && failure.getCause() != null
-                                ? failure.getCause()
-                                : failure);
-                    }
-                });
+        bootstrap.connect(uri.getHost(), port()).addListener((ChannelFutureListener) future -> {
+            if (future.isSuccess() || stopped) {
+                return;
+            }
+            errorHandler.onError(new IllegalStateException("Bitfinex websocket connect failed", future.cause()));
+            scheduleReconnect();
+        });
     }
 
     private void scheduleReconnect() {
