@@ -1,13 +1,10 @@
 package com.hft.gatewayin;
 
-import java.net.http.HttpClient;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import io.aeron.Publication;
@@ -88,9 +85,8 @@ public class GatewayConfiguration {
                 () -> openMessages,
                 snapshotRequested,
                 SystemEpochClock.INSTANCE,
-                HttpClient.newHttpClient(),
                 properties.websocketUrl(),
-                CompletableFuture.delayedExecutor(properties.reconnectDelay().toMillis(), TimeUnit.MILLISECONDS),
+                properties.reconnectDelay(),
                 gatewayErrorHandler,
                 gatewayMetrics::messageDropped);
         gatewayMetrics.monitorWebSocket(webSocket::isConnected, webSocket::idleSeconds);
