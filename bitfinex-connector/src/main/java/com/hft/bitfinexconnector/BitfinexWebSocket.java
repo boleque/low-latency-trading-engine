@@ -15,6 +15,7 @@ import java.util.function.Supplier;
 import javax.net.ssl.SSLException;
 
 import io.netty.bootstrap.Bootstrap;
+import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInitializer;
@@ -143,30 +144,12 @@ public final class BitfinexWebSocket implements WebSocket.Listener {
             webSocket.abort();
             return;
         }
-        resetMessage();
         reconnectRequested.set(false);
         writeEvent(BitfinexRecordType.CONNECTED);
         for (String text : openMessages.get()) {
             webSocket.sendText(text, true);
         }
         webSocket.request(1);
-    }
-
-    @Override
-    public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
-        if (reconnectRequested.getAndSet(false)) {
-            webSocket.sendClose(WebSocket.NORMAL_CLOSURE, "reconnect requested");
-        }
-        append(data);
-        if (last) {
-            lastMessageTime = clock.time();
-            if (messageTooLong || !ringBuffer.write(BitfinexRecordType.MESSAGE, message, 0, messageLength)) {
-                messageDropped.run();
-            }
-            resetMessage();
-        }
-        webSocket.request(1);
-        return null;
     }
 
     @Override
@@ -186,26 +169,6 @@ public final class BitfinexWebSocket implements WebSocket.Listener {
 
     public double idleSeconds() {
         return (clock.time() - lastMessageTime) / 1000.0;
-    }
-
-    private void append(CharSequence data) {
-        if (messageTooLong) {
-            return;
-        }
-        int length = data.length();
-        if (messageLength + length > message.capacity()) {
-            messageTooLong = true;
-            return;
-        }
-        for (int i = 0; i < length; i++) {
-            char c = data.charAt(i);
-            message.putByte(messageLength++, c < 128 ? (byte) c : NON_ASCII);
-        }
-    }
-
-    private void resetMessage() {
-        messageLength = 0;
-        messageTooLong = false;
     }
 
     private void writeEvent(int recordType) {
@@ -267,6 +230,27 @@ public final class BitfinexWebSocket implements WebSocket.Listener {
 
         @Override
         protected void channelRead0(ChannelHandlerContext context, TextWebSocketFrame frame) {
+            if (reconnectRequested.getAndSet(false)) {
+                context.close();
+            }
+            lastMessageTime = clock.time();
+            ByteBuf content = frame.content();
+            if (!ringBuffer.write(BitfinexRecordType.MESSAGE, wrap(content), 0, content.readableBytes())) {
+                messageDropped.run();
+            }
+        }
+
+        private UnsafeBuffer wrap(ByteBuf content) {
+            int length = content.readableBytes();
+            if (content.hasMemoryAddress()) {
+                message.wrap(content.memoryAddress() + content.readerIndex(), length);
+            } else if (content.hasArray()) {
+                message.wrap(content.array(), content.arrayOffset() + content.readerIndex(), length);
+            } else {
+                content.getBytes(content.readerIndex(), staging, 0, length);
+                message.wrap(staging, 0, length);
+            }
+            return message;
         }
     }
 }
