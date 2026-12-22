@@ -2,6 +2,7 @@ package com.hft.tradingengine.order;
 
 import java.util.Objects;
 
+import com.hft.order.sbe.Side;
 import org.agrona.collections.Long2ObjectHashMap;
 import org.agrona.concurrent.EpochClock;
 
@@ -9,36 +10,52 @@ import com.hft.order.OrderCommandPublisher;
 import com.hft.tradingengine.strategy.Direction;
 import com.hft.tradingengine.strategy.SignalListener;
 
+/**
+ * Turns strategy signals into orders and tracks the result per instrument.
+ * <p>
+ * Long-only with one order at a time per instrument: buys a fixed quantity when flat, sells the whole position
+ * when holding. Orders are passive and post-only: a buy at the best bid, a sell at the best ask.
+ * Position changes only on fills reported by the exchange.
+ * <p>
+ */
 public final class OrderManager implements SignalListener {
 
     private final OrderCommandPublisher orderCommandPublisher;
     private final Long2ObjectHashMap<InstrumentState> statesByInstrumentId = new Long2ObjectHashMap<>();
+    private final long orderQuantity;
     private long nextClientOrderId;
 
-    public OrderManager(OrderCommandPublisher orderCommandPublisher, long[] instrumentIds, EpochClock clock) {
+    public OrderManager(OrderCommandPublisher orderCommandPublisher, long[] instrumentIds, long orderQuantity, EpochClock clock) {
         this.orderCommandPublisher = Objects.requireNonNull(orderCommandPublisher, "orderCommandPublisher");
         for (long instrumentId : instrumentIds) {
             statesByInstrumentId.put(instrumentId, new InstrumentState(instrumentId));
         }
+        this.orderQuantity = orderQuantity;
         nextClientOrderId = clock.time();
     }
 
+    /**
+     * Decides whether the signal results in a new order:
+     * <ul>
+     *     <li>BUY and no position: buy {@code orderQuantity} at the best bid;</li>
+     *     <li>SELL and a position is held: sell the whole position at the best ask;</li>
+     * </ul>
+     */
     @Override
     public void onSignal(long instrumentId, Direction direction, double strength, long bidPrice, long askPrice) {
         InstrumentState instrumentState = statesByInstrumentId.get(instrumentId);
-        if (instrumentState.getOrderState() != OrderState.NONE) {
-            // order is already send, accepted by exchange or canceled
+        if (instrumentState == null || instrumentState.orderState != OrderState.NONE) {
             return;
         }
-        if (direction == Direction.BUY && instrumentState.getPosition() == 0) {
-            // TBD
-        } else if (direction == Direction.SELL) {
-            // TBD
+        long nextClientOrderId = nextClientOrderId();
+        if (direction == Direction.BUY && instrumentState.position == 0) {
+            orderCommandPublisher.publishNewOrder(nextClientOrderId, instrumentId, Side.BUY, bidPrice, orderQuantity, true);
+        } else if (direction == Direction.SELL && instrumentState.position > 0) {
+            orderCommandPublisher.publishNewOrder(nextClientOrderId, instrumentId, Side.SELL, askPrice, orderQuantity, true);
         }
     }
 
-    private void sendNewOrder() {
-        nextClientOrderId++;
-        // long clientOrderId, long instrumentId, Side side, long price, long quantity, boolean postOnly
+    private long nextClientOrderId() {
+        return nextClientOrderId++;
     }
 }
