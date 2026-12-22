@@ -11,6 +11,12 @@ import com.hft.order.sbe.Side;
 
 public final class BitfinexOrderCommandListener implements OrderCommandListener {
 
+    /**
+     * Largest command the outbound ring buffer accepts. Agrona's OneToOneRingBuffer limits one message
+     * to capacity / 8 ({@code maxMsgLength = capacity >> 3} in its constructor), so a 4096-byte ring buffer
+     * takes at most 512 bytes. The limit comes from the ring buffer, not from Bitfinex.
+     * A new order command is about 150 bytes.
+     */
     private static final int COMMAND_CAPACITY = 512;
 
     private final BitfinexMessageBuilder messageBuilder;
