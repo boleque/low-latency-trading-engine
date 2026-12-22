@@ -42,7 +42,7 @@ public final class BitfinexWebSocket {
     // https://github.com/netty/netty/blob/4.1/example/src/main/java/io/netty/example/http/websocketx/client/WebSocketClient.java
     private static final int HANDSHAKE_RESPONSE_LENGTH = 8192;
 
-    private final RingBuffer ringBuffer;
+    private final RingBuffer inboundRingBuffer;
     private final Supplier<List<String>> openMessages;
     private final AtomicBoolean reconnectRequested;
     private final EpochClock clock;
@@ -59,7 +59,7 @@ public final class BitfinexWebSocket {
     private volatile long lastMessageTime;
 
     public BitfinexWebSocket(
-            RingBuffer ringBuffer,
+            RingBuffer inboundRingBuffer,
             Supplier<List<String>> openMessages,
             AtomicBoolean reconnectRequested,
             EpochClock clock,
@@ -67,7 +67,7 @@ public final class BitfinexWebSocket {
             Duration reconnectDelay,
             ErrorHandler errorHandler,
             Runnable messageDropped) {
-        this.ringBuffer = Objects.requireNonNull(ringBuffer, "ringBuffer");
+        this.inboundRingBuffer = Objects.requireNonNull(inboundRingBuffer, "inboundRingBuffer");
         this.openMessages = Objects.requireNonNull(openMessages, "openMessages");
         this.reconnectRequested = Objects.requireNonNull(reconnectRequested, "reconnectRequested");
         this.clock = Objects.requireNonNull(clock, "clock");
@@ -108,7 +108,7 @@ public final class BitfinexWebSocket {
                 new HttpClientCodec(),
                 new HttpObjectAggregator(HANDSHAKE_RESPONSE_LENGTH),
                 new WebSocketClientProtocolHandler(handshakeConfig()),
-                new WebSocketFrameAggregator(ringBuffer.maxMsgLength()),
+                new WebSocketFrameAggregator(inboundRingBuffer.maxMsgLength()),
                 new FrameHandler());
     }
 
@@ -116,7 +116,7 @@ public final class BitfinexWebSocket {
         return WebSocketClientProtocolConfig.newBuilder()
                 .webSocketUri(uri)
                 .version(WebSocketVersion.V13)
-                .maxFramePayloadLength(ringBuffer.maxMsgLength())
+                .maxFramePayloadLength(inboundRingBuffer.maxMsgLength())
                 .build();
     }
 
@@ -138,7 +138,7 @@ public final class BitfinexWebSocket {
     }
 
     private void writeEvent(int recordType) {
-        if (!ringBuffer.write(recordType, EMPTY, 0, 0)) {
+        if (!inboundRingBuffer.write(recordType, EMPTY, 0, 0)) {
             messageDropped.run();
         }
     }
@@ -191,7 +191,7 @@ public final class BitfinexWebSocket {
             }
             lastMessageTime = clock.time();
             ByteBuf content = frame.content();
-            if (!ringBuffer.write(BitfinexRecordType.MESSAGE, wrap(content), 0, content.readableBytes())) {
+            if (!inboundRingBuffer.write(BitfinexRecordType.MESSAGE, wrap(content), 0, content.readableBytes())) {
                 messageDropped.run();
             }
         }
