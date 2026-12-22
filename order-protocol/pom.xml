@@ -19,8 +19,17 @@
 
     <dependencies>
         <dependency>
+            <groupId>com.hft</groupId>
+            <artifactId>transport</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
             <groupId>org.agrona</groupId>
             <artifactId>agrona</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.aeron</groupId>
+            <artifactId>aeron-client</artifactId>
         </dependency>
     </dependencies>
 
