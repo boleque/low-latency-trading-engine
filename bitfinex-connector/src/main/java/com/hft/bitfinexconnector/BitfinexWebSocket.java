@@ -10,6 +10,7 @@ import java.util.Objects;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 import javax.net.ssl.SSLException;
@@ -152,17 +153,6 @@ public final class BitfinexWebSocket implements WebSocket.Listener {
         webSocket.request(1);
     }
 
-    @Override
-    public CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String reason) {
-        reconnect(new IllegalStateException("Closed by Bitfinex: " + statusCode + " " + reason));
-        return null;
-    }
-
-    @Override
-    public void onError(WebSocket webSocket, Throwable error) {
-        reconnect(error);
-    }
-
     public boolean isConnected() {
         return webSocket != null && !stopped;
     }
@@ -188,17 +178,8 @@ public final class BitfinexWebSocket implements WebSocket.Listener {
                 });
     }
 
-    private void reconnect(Throwable cause) {
-        WebSocket previous = webSocket;
-        webSocket = null;
-        if (stopped) {
-            return;
-        }
-        if (previous != null) {
-            writeEvent(BitfinexRecordType.DISCONNECTED);
-        }
-        errorHandler.onError(new IllegalStateException("Bitfinex websocket closed", cause));
-        reconnectExecutor.execute(this::reconnectIfRunning);
+    private void scheduleReconnect() {
+        group.schedule(this::reconnectIfRunning, reconnectDelay.toMillis(), TimeUnit.MILLISECONDS);
     }
 
     private void reconnectIfRunning() {
@@ -238,6 +219,26 @@ public final class BitfinexWebSocket implements WebSocket.Listener {
             if (!ringBuffer.write(BitfinexRecordType.MESSAGE, wrap(content), 0, content.readableBytes())) {
                 messageDropped.run();
             }
+        }
+
+        @Override
+        public void channelInactive(ChannelHandlerContext context) {
+            Channel previous = channel;
+            channel = null;
+            if (stopped) {
+                return;
+            }
+            if (previous != null) {
+                writeEvent(BitfinexRecordType.DISCONNECTED);
+            }
+            errorHandler.onError(new IllegalStateException("Bitfinex websocket closed"));
+            scheduleReconnect();
+        }
+
+        @Override
+        public void exceptionCaught(ChannelHandlerContext context, Throwable cause) {
+            errorHandler.onError(cause);
+            context.close();
         }
 
         private UnsafeBuffer wrap(ByteBuf content) {
