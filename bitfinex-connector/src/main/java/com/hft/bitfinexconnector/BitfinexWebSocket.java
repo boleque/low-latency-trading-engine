@@ -1,5 +1,6 @@
 package com.hft.bitfinexconnector;
 
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
@@ -11,6 +12,7 @@ import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
+import javax.net.ssl.SSLException;
 
 import io.netty.bootstrap.Bootstrap;
 import io.netty.channel.Channel;
@@ -29,6 +31,7 @@ import io.netty.handler.codec.http.websocketx.WebSocketClientProtocolHandler;
 import io.netty.handler.codec.http.websocketx.WebSocketFrameAggregator;
 import io.netty.handler.codec.http.websocketx.WebSocketVersion;
 import io.netty.handler.ssl.SslContext;
+import io.netty.handler.ssl.SslContextBuilder;
 import org.agrona.ErrorHandler;
 import org.agrona.concurrent.EpochClock;
 import org.agrona.concurrent.UnsafeBuffer;
@@ -63,22 +66,29 @@ public final class BitfinexWebSocket implements WebSocket.Listener {
             Supplier<List<String>> openMessages,
             AtomicBoolean reconnectRequested,
             EpochClock clock,
-            HttpClient httpClient,
             URI uri,
-            Executor reconnectExecutor,
+            Duration reconnectDelay,
             ErrorHandler errorHandler,
             Runnable messageDropped) {
         this.ringBuffer = Objects.requireNonNull(ringBuffer, "ringBuffer");
         this.openMessages = Objects.requireNonNull(openMessages, "openMessages");
         this.reconnectRequested = Objects.requireNonNull(reconnectRequested, "reconnectRequested");
         this.clock = Objects.requireNonNull(clock, "clock");
-        this.httpClient = Objects.requireNonNull(httpClient, "httpClient");
         this.uri = Objects.requireNonNull(uri, "uri");
-        this.reconnectExecutor = Objects.requireNonNull(reconnectExecutor, "reconnectExecutor");
+        this.reconnectDelay = Objects.requireNonNull(reconnectDelay, "reconnectDelay");
         this.errorHandler = Objects.requireNonNull(errorHandler, "errorHandler");
         this.messageDropped = Objects.requireNonNull(messageDropped, "messageDropped");
-        this.message = new UnsafeBuffer(new byte[ringBuffer.maxMsgLength()]);
+        this.sslContext = createSslContext();
+        this.staging = new byte[ringBuffer.maxMsgLength()];
         this.lastMessageTime = clock.time();
+    }
+
+    private static SslContext createSslContext() {
+        try {
+            return SslContextBuilder.forClient().build();
+        } catch (SSLException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     public void start() {
