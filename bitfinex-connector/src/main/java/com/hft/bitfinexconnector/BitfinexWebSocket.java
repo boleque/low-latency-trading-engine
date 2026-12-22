@@ -30,36 +30,52 @@ import io.netty.handler.codec.http.websocketx.WebSocketFrameAggregator;
 import io.netty.handler.codec.http.websocketx.WebSocketVersion;
 import io.netty.handler.ssl.SslContext;
 import io.netty.handler.ssl.SslContextBuilder;
+import org.agrona.DirectBuffer;
 import org.agrona.ErrorHandler;
+import org.agrona.MutableDirectBuffer;
 import org.agrona.concurrent.EpochClock;
+import org.agrona.concurrent.MessageHandler;
 import org.agrona.concurrent.UnsafeBuffer;
 import org.agrona.concurrent.ringbuffer.RingBuffer;
 
-public final class BitfinexWebSocket {
+import com.hft.exchangeconnector.ExchangeWebSocket;
+
+import static com.hft.bitfinexconnector.BitfinexRecordType.MESSAGE;
+
+public final class BitfinexWebSocket implements ExchangeWebSocket {
 
     private static final UnsafeBuffer EMPTY = new UnsafeBuffer(new byte[0]);
     private static final int HTTPS_PORT = 443;
     // https://github.com/netty/netty/blob/4.1/example/src/main/java/io/netty/example/http/websocketx/client/WebSocketClient.java
     private static final int HANDSHAKE_RESPONSE_LENGTH = 8192;
 
-    private final RingBuffer ringBuffer;
+    private final URI uri;
+    private final Duration reconnectDelay;
+    private final SslContext sslContext;
     private final Supplier<List<String>> openMessages;
     private final AtomicBoolean reconnectRequested;
     private final EpochClock clock;
-    private final URI uri;
-    private final Duration reconnectDelay;
     private final ErrorHandler errorHandler;
-    private final Runnable messageDropped;
-    private final SslContext sslContext;
-    private final UnsafeBuffer message = new UnsafeBuffer(0, 0);
     private EventLoopGroup group;
     private Bootstrap bootstrap;
     private volatile Channel channel;
     private volatile boolean stopped;
+
+    private final RingBuffer inboundRingBuffer;
+    private final UnsafeBuffer inboundView = new UnsafeBuffer(0, 0);
+    private final Runnable messageDropped;
     private volatile long lastMessageTime;
 
+    private final RingBuffer outboundRingBuffer;
+    private final UnsafeBuffer outboundView = new UnsafeBuffer(0, 0);
+    private final AtomicBoolean outboundDrainScheduled = new AtomicBoolean();
+    private final Runnable outboundDrainTask = this::drainOutbound;
+    private final MessageHandler outboundFrameWriter = this::writeOutboundFrame;
+    private final MessageHandler outboundDiscarder = (type, buffer, index, length) -> { };
+
     public BitfinexWebSocket(
-            RingBuffer ringBuffer,
+            RingBuffer inboundRingBuffer,
+            RingBuffer outboundRingBuffer,
             Supplier<List<String>> openMessages,
             AtomicBoolean reconnectRequested,
             EpochClock clock,
@@ -67,7 +83,8 @@ public final class BitfinexWebSocket {
             Duration reconnectDelay,
             ErrorHandler errorHandler,
             Runnable messageDropped) {
-        this.ringBuffer = Objects.requireNonNull(ringBuffer, "ringBuffer");
+        this.inboundRingBuffer = Objects.requireNonNull(inboundRingBuffer, "inboundRingBuffer");
+        this.outboundRingBuffer = Objects.requireNonNull(outboundRingBuffer, "outboundRingBuffer");
         this.openMessages = Objects.requireNonNull(openMessages, "openMessages");
         this.reconnectRequested = Objects.requireNonNull(reconnectRequested, "reconnectRequested");
         this.clock = Objects.requireNonNull(clock, "clock");
@@ -87,6 +104,7 @@ public final class BitfinexWebSocket {
         }
     }
 
+    @Override
     public void start() {
         lastMessageTime = clock.time();
         group = new NioEventLoopGroup(1);
@@ -102,45 +120,20 @@ public final class BitfinexWebSocket {
         connect();
     }
 
-    private void initPipeline(SocketChannel socketChannel) {
-        socketChannel.pipeline().addLast(
-                sslContext.newHandler(socketChannel.alloc(), uri.getHost(), port()),
-                new HttpClientCodec(),
-                new HttpObjectAggregator(HANDSHAKE_RESPONSE_LENGTH),
-                new WebSocketClientProtocolHandler(handshakeConfig()),
-                new WebSocketFrameAggregator(ringBuffer.maxMsgLength()),
-                new FrameHandler());
-    }
-
-    private WebSocketClientProtocolConfig handshakeConfig() {
-        return WebSocketClientProtocolConfig.newBuilder()
-                .webSocketUri(uri)
-                .version(WebSocketVersion.V13)
-                .maxFramePayloadLength(ringBuffer.maxMsgLength())
-                .build();
-    }
-
-    private int port() {
-        return uri.getPort() == -1 ? HTTPS_PORT : uri.getPort();
-    }
-
+    @Override
     public void stop() {
         stopped = true;
         group.shutdownGracefully(0, 5, TimeUnit.SECONDS).syncUninterruptibly();
     }
 
+    @Override
     public boolean isConnected() {
         return channel != null;
     }
 
+    @Override
     public double idleSeconds() {
         return (clock.time() - lastMessageTime) / 1000.0;
-    }
-
-    private void writeEvent(int recordType) {
-        if (!ringBuffer.write(recordType, EMPTY, 0, 0)) {
-            messageDropped.run();
-        }
     }
 
     private void connect() {
@@ -163,7 +156,129 @@ public final class BitfinexWebSocket {
         }
     }
 
-    private final class FrameHandler extends SimpleChannelInboundHandler<TextWebSocketFrame> {
+    private void initPipeline(SocketChannel socketChannel) {
+        socketChannel.pipeline().addLast(
+                sslContext.newHandler(socketChannel.alloc(), uri.getHost(), port()),
+                new HttpClientCodec(),
+                new HttpObjectAggregator(HANDSHAKE_RESPONSE_LENGTH),
+                new WebSocketClientProtocolHandler(handshakeConfig()),
+                new WebSocketFrameAggregator(inboundRingBuffer.maxMsgLength()),
+                new ChannelEventHandler());
+    }
+
+    private WebSocketClientProtocolConfig handshakeConfig() {
+        return WebSocketClientProtocolConfig.newBuilder()
+                .webSocketUri(uri)
+                .version(WebSocketVersion.V13)
+                .maxFramePayloadLength(inboundRingBuffer.maxMsgLength())
+                .build();
+    }
+
+    private int port() {
+        return uri.getPort() == -1 ? HTTPS_PORT : uri.getPort();
+    }
+
+    private void onHandshakeComplete(ChannelHandlerContext context) {
+        if (stopped) {
+            context.close();
+            return;
+        }
+        channel = context.channel();
+        reconnectRequested.set(false);
+        writeInboundEvent(BitfinexRecordType.CONNECTED);
+        for (String text : openMessages.get()) {
+            context.write(new TextWebSocketFrame(text));
+        }
+        context.flush();
+    }
+
+    private void onDisconnected() {
+        Channel previous = channel;
+        channel = null;
+        discardOutbound();
+        if (stopped) {
+            return;
+        }
+        if (previous != null) {
+            writeInboundEvent(BitfinexRecordType.DISCONNECTED);
+        }
+        errorHandler.onError(new IllegalStateException("Bitfinex websocket closed"));
+        scheduleReconnect();
+    }
+
+    private void onChannelError(ChannelHandlerContext context, Throwable cause) {
+        errorHandler.onError(cause);
+        context.close();
+    }
+
+    private void onInboundFrame(ChannelHandlerContext context, TextWebSocketFrame frame) {
+        if (reconnectRequested.getAndSet(false)) {
+            context.close();
+        }
+        lastMessageTime = clock.time();
+        ByteBuf content = frame.content();
+        if (!inboundRingBuffer.write(MESSAGE, wrapInboundFrame(content), 0, content.readableBytes())) {
+            messageDropped.run();
+        }
+    }
+
+    private UnsafeBuffer wrapInboundFrame(ByteBuf content) {
+        if (!content.hasMemoryAddress()) {
+            throw new IllegalStateException("Frame buffer has no memory address");
+        }
+        inboundView.wrap(content.memoryAddress() + content.readerIndex(), content.readableBytes());
+        return inboundView;
+    }
+
+    private void writeInboundEvent(int recordType) {
+        if (!inboundRingBuffer.write(recordType, EMPTY, 0, 0)) {
+            messageDropped.run();
+        }
+    }
+
+    @Override
+    public boolean send(DirectBuffer buffer, int offset, int length) {
+        Channel current = channel;
+        if (current == null || !outboundRingBuffer.write(MESSAGE, buffer, offset, length)) {
+            return false;
+        }
+        if (outboundDrainScheduled.compareAndSet(false, true)) {
+            current.eventLoop().execute(outboundDrainTask);
+        }
+        return true;
+    }
+
+    private void drainOutbound() {
+        outboundDrainScheduled.set(false);
+        Channel current = channel;
+        if (current == null) {
+            discardOutbound();
+            return;
+        }
+        int written = 0;
+        int read;
+        while ((read = outboundRingBuffer.read(outboundFrameWriter)) > 0) {
+            written += read;
+        }
+        if (written > 0) {
+            current.flush();
+        }
+    }
+
+    private void writeOutboundFrame(int type, MutableDirectBuffer buffer, int index, int length) {
+        ByteBuf content = channel.alloc().directBuffer(length);
+        outboundView.wrap(content.memoryAddress(), length);
+        outboundView.putBytes(0, buffer, index, length);
+        content.writerIndex(length);
+        channel.write(new TextWebSocketFrame(content), channel.voidPromise());
+    }
+
+    private void discardOutbound() {
+        while (outboundRingBuffer.read(outboundDiscarder) > 0) {
+        }
+    }
+
+    private final class ChannelEventHandler extends SimpleChannelInboundHandler<TextWebSocketFrame> {
 
         @Override
         public void userEventTriggered(ChannelHandlerContext context, Object event) {
@@ -171,57 +286,22 @@ public final class BitfinexWebSocket {
                 context.fireUserEventTriggered(event);
                 return;
             }
-            if (stopped) {
-                context.close();
-                return;
-            }
-            channel = context.channel();
-            reconnectRequested.set(false);
-            writeEvent(BitfinexRecordType.CONNECTED);
-            for (String text : openMessages.get()) {
-                context.write(new TextWebSocketFrame(text));
-            }
-            context.flush();
+            onHandshakeComplete(context);
         }
 
         @Override
         protected void channelRead0(ChannelHandlerContext context, TextWebSocketFrame frame) {
-            if (reconnectRequested.getAndSet(false)) {
-                context.close();
-            }
-            lastMessageTime = clock.time();
-            ByteBuf content = frame.content();
-            if (!ringBuffer.write(BitfinexRecordType.MESSAGE, wrap(content), 0, content.readableBytes())) {
-                messageDropped.run();
-            }
+            onInboundFrame(context, frame);
         }
 
         @Override
         public void channelInactive(ChannelHandlerContext context) {
-            Channel previous = channel;
-            channel = null;
-            if (stopped) {
-                return;
-            }
-            if (previous != null) {
-                writeEvent(BitfinexRecordType.DISCONNECTED);
-            }
-            errorHandler.onError(new IllegalStateException("Bitfinex websocket closed"));
-            scheduleReconnect();
+            onDisconnected();
         }
 
         @Override
         public void exceptionCaught(ChannelHandlerContext context, Throwable cause) {
-            errorHandler.onError(cause);
-            context.close();
-        }
-
-        private UnsafeBuffer wrap(ByteBuf content) {
-            if (!content.hasMemoryAddress()) {
-                throw new IllegalStateException("Frame buffer has no memory address");
-            }
-            message.wrap(content.memoryAddress() + content.readerIndex(), content.readableBytes());
-            return message;
+            onChannelError(context, cause);
         }
     }
 }
