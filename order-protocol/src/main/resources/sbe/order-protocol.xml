@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<sbe:messageSchema xmlns:sbe="http://fixprotocol.io/2016/sbe"
+                   package="com.hft.order.sbe"
+                   id="2"
+                   version="0"
+                   byteOrder="littleEndian">
+    <types>
+        <composite name="messageHeader" description="Standard SBE message header">
+            <type name="blockLength" primitiveType="uint16"/>
+            <type name="templateId" primitiveType="uint16"/>
+            <type name="schemaId" primitiveType="uint16"/>
+            <type name="version" primitiveType="uint16"/>
+        </composite>
+
+        <enum name="Side" encodingType="uint8">
+            <validValue name="BUY">0</validValue>
+            <validValue name="SELL">1</validValue>
+        </enum>
+
+        <enum name="BooleanType" encodingType="uint8">
+            <validValue name="FALSE">0</validValue>
+            <validValue name="TRUE">1</validValue>
+        </enum>
+
+        <enum name="RejectReason" encodingType="uint8">
+            <validValue name="NOT_CONNECTED">0</validValue>
+            <validValue name="EXCHANGE">1</validValue>
+            <validValue name="POST_ONLY">2</validValue>
+        </enum>
+    </types>
+
+    <!-- from us: trading-engine → gateway-out → Bitfinex ("on" command) -->
+    <sbe:message name="NewOrder" id="1">
+        <field name="clientOrderId" id="1" type="int64"/>
+        <field name="instrumentId" id="2" type="int64"/>
+        <field name="side" id="3" type="Side"/>
+        <field name="price" id="4" type="int64"/>
+        <field name="quantity" id="5" type="int64"/>
+        <field name="postOnly" id="6" type="BooleanType"/>
+    </sbe:message>
+
+    <!-- from us: trading-engine → gateway-out → Bitfinex ("oc" command) -->
+    <sbe:message name="CancelOrder" id="2">
+        <field name="clientOrderId" id="1" type="int64"/>
+        <field name="instrumentId" id="2" type="int64"/>
+    </sbe:message>
+
+    <!-- from exchange: Bitfinex ("on", "n" with status SUCCESS) → gateway-out → trading-engine -->
+    <sbe:message name="OrderAccepted" id="3">
+        <field name="clientOrderId" id="1" type="int64"/>
+        <field name="instrumentId" id="2" type="int64"/>
+    </sbe:message>
+
+    <!-- from exchange: Bitfinex ("n" with status ERROR, "oc" with status POSTONLY CANCELED) → gateway-out → trading-engine;
+         from gateway-out: reason NOT_CONNECTED when there is no connection to Bitfinex -->
+    <sbe:message name="OrderRejected" id="4">
+        <field name="clientOrderId" id="1" type="int64"/>
+        <field name="instrumentId" id="2" type="int64"/>
+        <field name="reason" id="3" type="RejectReason"/>
+    </sbe:message>
+
+    <!-- from exchange: Bitfinex ("te") → gateway-out → trading-engine -->
+    <sbe:message name="OrderFilled" id="5">
+        <field name="clientOrderId" id="1" type="int64"/>
+        <field name="instrumentId" id="2" type="int64"/>
+        <field name="side" id="3" type="Side"/>
+        <field name="fillPrice" id="4" type="int64"/>
+        <field name="fillQuantity" id="5" type="int64"/>
+        <field name="remainingQuantity" id="6" type="int64"/>
+    </sbe:message>
+
+    <!-- from exchange: Bitfinex ("oc" with status CANCELED) → gateway-out → trading-engine -->
+    <sbe:message name="OrderCancelled" id="6">
+        <field name="clientOrderId" id="1" type="int64"/>
+        <field name="instrumentId" id="2" type="int64"/>
+    </sbe:message>
+
+    <!-- from exchange: Bitfinex ("n" with status ERROR for "oc" command) → gateway-out → trading-engine -->
+    <sbe:message name="CancelRejected" id="7">
+        <field name="clientOrderId" id="1" type="int64"/>
+        <field name="instrumentId" id="2" type="int64"/>
+    </sbe:message>
+
+    <!-- from exchange: Bitfinex ("os" after authentication) → gateway-out → trading-engine -->
+    <sbe:message name="OpenOrdersStart" id="8">
+        <field name="orderCount" id="1" type="int64"/>
+    </sbe:message>
+
+    <!-- from exchange: Bitfinex (each order from "os") → gateway-out → trading-engine -->
+    <sbe:message name="OpenOrder" id="9">
+        <field name="clientOrderId" id="1" type="int64"/>
+        <field name="instrumentId" id="2" type="int64"/>
+        <field name="side" id="3" type="Side"/>
+        <field name="price" id="4" type="int64"/>
+        <field name="quantity" id="5" type="int64"/>
+        <field name="remainingQuantity" id="6" type="int64"/>
+    </sbe:message>
+
+    <!-- from exchange: Bitfinex (end of "os" list) → gateway-out → trading-engine -->
+    <sbe:message name="OpenOrdersEnd" id="10"/>
+
+    <!-- from gateway-out: connection to Bitfinex lost → trading-engine -->
+    <sbe:message name="GatewayDisconnected" id="11"/>
+</sbe:messageSchema>
