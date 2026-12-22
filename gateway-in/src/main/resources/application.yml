@@ -13,7 +13,7 @@ gateway-in:
   market-data:
     channel: aeron:udp?endpoint=localhost:40123
     stream-id: 1001
-    ring-buffer-capacity: 1048576
+    inbound-ring-buffer-capacity: 1048576
     drain-limit: 256
     idle-strategy: backoff
     embedded-media-driver: true

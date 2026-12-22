@@ -56,9 +56,9 @@ public class GatewayConfiguration {
     }
 
     @Bean
-    public RingBuffer marketDataRingBuffer(MarketDataProperties properties) {
+    public RingBuffer inboundRingBuffer(MarketDataProperties properties) {
         return new OneToOneRingBuffer(new UnsafeBuffer(ByteBuffer.allocateDirect(
-                properties.ringBufferCapacity() + RingBufferDescriptor.TRAILER_LENGTH)));
+                properties.inboundRingBufferCapacity() + RingBufferDescriptor.TRAILER_LENGTH)));
     }
 
     @Bean
@@ -74,14 +74,14 @@ public class GatewayConfiguration {
     @Bean
     @DependsOn("gatewayAgent")
     public BitfinexWebSocket bitfinexWebSocket(
-            RingBuffer marketDataRingBuffer,
+            RingBuffer inboundRingBuffer,
             AtomicBoolean snapshotRequested,
             ErrorHandler gatewayErrorHandler,
             GatewayMetrics gatewayMetrics,
             BitfinexProperties properties) {
         List<String> openMessages = BitfinexBookCommands.openMessages(properties.symbols(), properties.bookLength());
         BitfinexWebSocket webSocket = new BitfinexWebSocket(
-                marketDataRingBuffer,
+                inboundRingBuffer,
                 () -> openMessages,
                 snapshotRequested,
                 SystemEpochClock.INSTANCE,
@@ -117,7 +117,7 @@ public class GatewayConfiguration {
 
     @Bean
     public GatewayAgent gatewayAgent(
-            RingBuffer marketDataRingBuffer,
+            RingBuffer inboundRingBuffer,
             Publication marketDataPublication,
             BitfinexBookHandler bitfinexBookHandler,
             ErrorHandler gatewayErrorHandler,
@@ -129,7 +129,7 @@ public class GatewayConfiguration {
             instrumentIdsBySymbol.put(product.symbol(), product.instrumentId());
         }
         return new GatewayAgent(
-                marketDataRingBuffer,
+                inboundRingBuffer,
                 new BitfinexBookParser(instrumentIdsBySymbol, bitfinexBookHandler),
                 bitfinexBookHandler,
                 marketDataPublication::isConnected,

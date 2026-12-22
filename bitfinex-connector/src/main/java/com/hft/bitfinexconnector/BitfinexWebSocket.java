@@ -43,6 +43,7 @@ public final class BitfinexWebSocket {
     private static final int HANDSHAKE_RESPONSE_LENGTH = 8192;
 
     private final RingBuffer inboundRingBuffer;
+    private final RingBuffer outboundRingBuffer;
     private final Supplier<List<String>> openMessages;
     private final AtomicBoolean reconnectRequested;
     private final EpochClock clock;
@@ -60,6 +61,7 @@ public final class BitfinexWebSocket {
 
     public BitfinexWebSocket(
             RingBuffer inboundRingBuffer,
+            RingBuffer outboundRingBuffer,
             Supplier<List<String>> openMessages,
             AtomicBoolean reconnectRequested,
             EpochClock clock,
@@ -68,6 +70,7 @@ public final class BitfinexWebSocket {
             ErrorHandler errorHandler,
             Runnable messageDropped) {
         this.inboundRingBuffer = Objects.requireNonNull(inboundRingBuffer, "inboundRingBuffer");
+        this.outboundRingBuffer = Objects.requireNonNull(outboundRingBuffer, "outboundRingBuffer");
         this.openMessages = Objects.requireNonNull(openMessages, "openMessages");
         this.reconnectRequested = Objects.requireNonNull(reconnectRequested, "reconnectRequested");
         this.clock = Objects.requireNonNull(clock, "clock");
