@@ -1,0 +1,110 @@
+package com.hft.gatewayout;
+
+import java.nio.ByteBuffer;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import io.aeron.Subscription;
+import org.agrona.ErrorHandler;
+import org.agrona.concurrent.AgentRunner;
+import org.agrona.concurrent.SystemEpochClock;
+import org.agrona.concurrent.UnsafeBuffer;
+import org.agrona.concurrent.ringbuffer.OneToOneRingBuffer;
+import org.agrona.concurrent.ringbuffer.RingBuffer;
+import org.agrona.concurrent.ringbuffer.RingBufferDescriptor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+import com.hft.bitfinexconnector.BitfinexWebSocket;
+import com.hft.gatewayout.acl.bitfinex.BitfinexMessageBuilder;
+import com.hft.order.OrderCommandAdapter;
+import com.hft.transport.AeronMessageReceiver;
+
+@Configuration(proxyBeanMethods = false)
+@EnableConfigurationProperties({BitfinexProperties.class, OrderCommandProperties.class})
+public class GatewayOutConfiguration {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(GatewayOutConfiguration.class);
+    private static final int AGENT_PHASE = 0;
+    private static final int WEBSOCKET_PHASE = 1;
+    private static final int OUTBOUND_RING_BUFFER_CAPACITY = 4096;
+
+    @Bean
+    public AeronResources aeronResources(OrderCommandProperties properties) {
+        return AeronResources.connect(properties);
+    }
+
+    @Bean
+    public ErrorHandler gatewayOutErrorHandler() {
+        return throwable -> LOGGER.error("Gateway out processing failed", throwable);
+    }
+
+    @Bean
+    public RingBuffer inboundRingBuffer(BitfinexProperties properties) {
+        return new OneToOneRingBuffer(new UnsafeBuffer(ByteBuffer.allocateDirect(
+                properties.inboundRingBufferCapacity() + RingBufferDescriptor.TRAILER_LENGTH)));
+    }
+
+    @Bean
+    public RingBuffer outboundRingBuffer() {
+        return new OneToOneRingBuffer(new UnsafeBuffer(ByteBuffer.allocateDirect(
+                OUTBOUND_RING_BUFFER_CAPACITY + RingBufferDescriptor.TRAILER_LENGTH)));
+    }
+
+    @Bean
+    public BitfinexWebSocket bitfinexWebSocket(
+            RingBuffer inboundRingBuffer,
+            RingBuffer outboundRingBuffer,
+            ErrorHandler gatewayOutErrorHandler,
+            BitfinexProperties properties) {
+        return new BitfinexWebSocket(
+                inboundRingBuffer,
+                outboundRingBuffer,
+                List::of,
+                new AtomicBoolean(),
+                SystemEpochClock.INSTANCE,
+                properties.websocketUrl(),
+                properties.reconnectDelay(),
+                gatewayOutErrorHandler,
+                () -> LOGGER.warn("Inbound Bitfinex message dropped"));
+    }
+
+    @Bean
+    public BitfinexWebSocketRunner bitfinexWebSocketRunner(BitfinexWebSocket bitfinexWebSocket) {
+        return new BitfinexWebSocketRunner(bitfinexWebSocket, WEBSOCKET_PHASE);
+    }
+
+    @Bean
+    public BitfinexOrderCommandListener bitfinexOrderCommandListener(
+            BitfinexWebSocket bitfinexWebSocket,
+            BitfinexProperties properties) {
+        return new BitfinexOrderCommandListener(
+                new BitfinexMessageBuilder(properties.instruments()), bitfinexWebSocket);
+    }
+
+    @Bean
+    public GatewayOutAgent gatewayOutAgent(
+            AeronResources aeronResources,
+            RingBuffer inboundRingBuffer,
+            BitfinexOrderCommandListener bitfinexOrderCommandListener,
+            OrderCommandProperties properties) {
+        Subscription subscription = aeronResources.aeron()
+                .addSubscription(properties.channel(), properties.streamId());
+        return new GatewayOutAgent(
+                new AeronMessageReceiver(subscription, new OrderCommandAdapter(bitfinexOrderCommandListener)),
+                inboundRingBuffer,
+                properties.fragmentLimit());
+    }
+
+    @Bean
+    public GatewayRunner gatewayRunner(
+            GatewayOutAgent gatewayOutAgent,
+            ErrorHandler gatewayOutErrorHandler,
+            OrderCommandProperties properties) {
+        return new GatewayRunner(new AgentRunner(
+                properties.idleStrategy().create(), gatewayOutErrorHandler, null, gatewayOutAgent), AGENT_PHASE);
+    }
+}

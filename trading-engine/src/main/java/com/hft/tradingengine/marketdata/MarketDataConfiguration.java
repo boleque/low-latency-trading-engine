@@ -42,11 +42,6 @@ public class MarketDataConfiguration {
     }
 
     @Bean
-    public SignalListener signalListener() {
-        return new LoggingSignalListener();
-    }
-
-    @Bean
     public Long2ObjectHashMap<Strategy[]> strategiesByInstrumentId(
             OrderBookManager orderBookManager,
             SignalListener signalListener,
