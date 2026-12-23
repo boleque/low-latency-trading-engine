@@ -1,4 +1,4 @@
-package com.hft.gatewayout.acl.bitfinex;
+package com.hft.bitfinexconnector.out;
 
 public record BitfinexInstrument(
         String symbol,

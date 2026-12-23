@@ -10,8 +10,8 @@ import org.agrona.concurrent.MessageHandler;
 import org.agrona.concurrent.ringbuffer.RingBuffer;
 
 import com.hft.bitfinexconnector.BitfinexRecordType;
-import com.hft.bitfinexconnector.marketdata.BitfinexBookHandler;
-import com.hft.bitfinexconnector.marketdata.BitfinexBookParser;
+import com.hft.bitfinexconnector.in.BitfinexBookHandler;
+import com.hft.bitfinexconnector.in.BitfinexBookParser;
 import com.hft.gatewayin.metrics.GatewayMetrics;
 
 public final class GatewayAgent implements Agent {

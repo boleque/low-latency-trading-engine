@@ -1,13 +1,13 @@
 package com.hft.gatewayout;
 
 import java.nio.ByteBuffer;
-import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import io.aeron.Subscription;
 import org.agrona.ErrorHandler;
 import org.agrona.concurrent.AgentRunner;
 import org.agrona.concurrent.SystemEpochClock;
+import org.agrona.concurrent.SystemEpochMicroClock;
 import org.agrona.concurrent.UnsafeBuffer;
 import org.agrona.concurrent.ringbuffer.OneToOneRingBuffer;
 import org.agrona.concurrent.ringbuffer.RingBuffer;
@@ -19,7 +19,10 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import com.hft.bitfinexconnector.BitfinexWebSocket;
-import com.hft.gatewayout.acl.bitfinex.BitfinexMessageBuilder;
+import com.hft.bitfinexconnector.out.BitfinexAuthMessageSupplier;
+import com.hft.bitfinexconnector.out.BitfinexAuthSigner;
+import com.hft.bitfinexconnector.out.BitfinexMessageBuilder;
+import com.hft.bitfinexconnector.out.BitfinexParser;
 import com.hft.order.OrderCommandAdapter;
 import com.hft.transport.AeronMessageReceiver;
 
@@ -60,10 +63,15 @@ public class GatewayOutConfiguration {
             RingBuffer outboundRingBuffer,
             ErrorHandler gatewayOutErrorHandler,
             BitfinexProperties properties) {
+        BitfinexAuthMessageSupplier authMessageSupplier = new BitfinexAuthMessageSupplier(
+                new BitfinexMessageBuilder(properties.instruments()),
+                new BitfinexAuthSigner(properties.apiSecret(), new SystemEpochMicroClock()),
+                properties.apiKey(),
+                properties.instruments());
         return new BitfinexWebSocket(
                 inboundRingBuffer,
                 outboundRingBuffer,
-                List::of,
+                authMessageSupplier,
                 new AtomicBoolean(),
                 SystemEpochClock.INSTANCE,
                 properties.websocketUrl(),
@@ -86,17 +94,27 @@ public class GatewayOutConfiguration {
     }
 
     @Bean
+    public BitfinexEventListener bitfinexEventListener() {
+        return new BitfinexEventListener();
+    }
+
+    @Bean
     public GatewayOutAgent gatewayOutAgent(
             AeronResources aeronResources,
             RingBuffer inboundRingBuffer,
             BitfinexOrderCommandListener bitfinexOrderCommandListener,
+            BitfinexEventListener bitfinexEventListener,
+            ErrorHandler gatewayOutErrorHandler,
+            BitfinexProperties bitfinexProperties,
             OrderCommandProperties properties) {
         Subscription subscription = aeronResources.aeron()
                 .addSubscription(properties.channel(), properties.streamId());
         return new GatewayOutAgent(
                 new AeronMessageReceiver(subscription, new OrderCommandAdapter(bitfinexOrderCommandListener)),
                 inboundRingBuffer,
-                properties.fragmentLimit());
+                new BitfinexParser(bitfinexProperties.instruments(), bitfinexEventListener),
+                properties.fragmentLimit(),
+                gatewayOutErrorHandler);
     }
 
     @Bean

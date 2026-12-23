@@ -5,7 +5,7 @@ import java.util.Objects;
 import org.agrona.concurrent.UnsafeBuffer;
 
 import com.hft.exchangeconnector.ExchangeWebSocket;
-import com.hft.gatewayout.acl.bitfinex.BitfinexMessageBuilder;
+import com.hft.bitfinexconnector.out.BitfinexMessageBuilder;
 import com.hft.order.OrderCommandListener;
 import com.hft.order.sbe.Side;
 

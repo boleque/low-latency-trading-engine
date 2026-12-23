@@ -7,14 +7,16 @@ import java.util.Objects;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-import com.hft.gatewayout.acl.bitfinex.BitfinexInstrument;
+import com.hft.bitfinexconnector.out.BitfinexInstrument;
 
 @ConfigurationProperties("gateway-out.bitfinex")
 public record BitfinexProperties(
         URI websocketUrl,
         Duration reconnectDelay,
         int inboundRingBufferCapacity,
-        List<BitfinexInstrument> instruments) {
+        List<BitfinexInstrument> instruments,
+        String apiKey,
+        String apiSecret) {
 
     public BitfinexProperties {
         Objects.requireNonNull(websocketUrl, "websocketUrl");
@@ -26,5 +28,20 @@ public record BitfinexProperties(
             throw new IllegalArgumentException("instruments must not be empty");
         }
         instruments = List.copyOf(instruments);
+        if (apiKey == null || apiKey.isBlank()) {
+            throw new IllegalArgumentException("apiKey must not be blank");
+        }
+        if (apiSecret == null || apiSecret.isBlank()) {
+            throw new IllegalArgumentException("apiSecret must not be blank");
+        }
+    }
+
+    @Override
+    public String toString() {
+        return "BitfinexProperties[websocketUrl=" + websocketUrl
+                + ", reconnectDelay=" + reconnectDelay
+                + ", inboundRingBufferCapacity=" + inboundRingBufferCapacity
+                + ", instruments=" + instruments
+                + ", apiKey=***, apiSecret=***]";
     }
 }

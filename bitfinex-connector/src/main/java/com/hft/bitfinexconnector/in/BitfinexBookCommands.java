@@ -1,4 +1,4 @@
-package com.hft.bitfinexconnector.marketdata;
+package com.hft.bitfinexconnector.in;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -14,7 +14,7 @@ public final class BitfinexBookCommands {
     private BitfinexBookCommands() {
     }
 
-    public static List<String> openMessages(List<String> symbols, int bookLength) {
+    public static List<String> onConnectMessages(List<String> symbols, int bookLength) {
         List<String> messages = new ArrayList<>(symbols.size() + 1);
         messages.add(CONF);
         for (String symbol : symbols) {

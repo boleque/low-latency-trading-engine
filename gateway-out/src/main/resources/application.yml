@@ -11,6 +11,8 @@ gateway-out:
       - symbol: tBTCUSD
         base-currency: BTC
         instrument-id: 1
+    api-key: ${BITFINEX_API_KEY:}
+    api-secret: ${BITFINEX_API_SECRET:}
   order-command:
     channel: aeron:udp?endpoint=localhost:40124
     stream-id: 2001
