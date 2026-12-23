@@ -41,6 +41,11 @@
         </dependency>
         <dependency>
             <groupId>com.hft</groupId>
+            <artifactId>order-protocol</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.hft</groupId>
             <artifactId>transport</artifactId>
             <version>${project.version}</version>
         </dependency>

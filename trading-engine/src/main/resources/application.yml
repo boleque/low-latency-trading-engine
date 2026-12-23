@@ -9,6 +9,10 @@ trading-engine:
     order-capacity: 10000
     price-level-capacity: 1000
     linear-search-levels: 8
+  order-manager:
+    order-quantity: 100000
+    command-channel: aeron:udp?endpoint=localhost:40124
+    command-stream-id: 2001
   strategies:
     - type: imbalance
       instruments: [1]

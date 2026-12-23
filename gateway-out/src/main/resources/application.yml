@@ -1,3 +1,20 @@
 spring:
   application:
     name: gateway-out
+
+gateway-out:
+  bitfinex:
+    websocket-url: wss://api.bitfinex.com/ws/2
+    reconnect-delay: 5s
+    inbound-ring-buffer-capacity: 1048576
+    instruments:
+      - symbol: tBTCUSD
+        base-currency: BTC
+        instrument-id: 1
+  order-command:
+    channel: aeron:udp?endpoint=localhost:40124
+    stream-id: 2001
+    fragment-limit: 10
+    idle-strategy: backoff
+    embedded-media-driver: true
+    aeron-directory-name: ${java.io.tmpdir}/aeron-gateway-out

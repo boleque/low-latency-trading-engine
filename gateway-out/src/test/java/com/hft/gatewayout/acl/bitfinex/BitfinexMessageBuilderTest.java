@@ -19,23 +19,24 @@ class BitfinexMessageBuilderTest {
 
     @Test
     void shouldBuildNewOrder() {
-        int length = builder.newOrder(buffer, 0, 7, BTC_USD, 1_000_000L, 6_500_050_000_000L);
+        int length = builder.newOrder(buffer, 0, 7, BTC_USD, 1_000_000L, 6_500_050_000_000L,
+                BitfinexMessageBuilder.POST_ONLY_FLAG);
 
-        assertEquals("[0,\"on\",null,{\"cid\":7,\"type\":\"EXCHANGE LIMIT\",\"symbol\":\"tBTCUSD\",\"amount\":\"0.01\",\"price\":\"65000.5\"}]",
+        assertEquals("[0,\"on\",null,{\"cid\":7,\"type\":\"EXCHANGE LIMIT\",\"symbol\":\"tBTCUSD\",\"amount\":\"0.01\",\"price\":\"65000.5\",\"flags\":4096}]",
                 text(length));
     }
 
     @Test
     void shouldBuildSellOrderWithIntegerPrice() {
-        int length = builder.newOrder(buffer, 0, 8, BTC_USD, -1L, 10_000_000_000_000L);
+        int length = builder.newOrder(buffer, 0, 8, BTC_USD, -1L, 10_000_000_000_000L, 0);
 
-        assertEquals("[0,\"on\",null,{\"cid\":8,\"type\":\"EXCHANGE LIMIT\",\"symbol\":\"tBTCUSD\",\"amount\":\"-0.00000001\",\"price\":\"100000\"}]",
+        assertEquals("[0,\"on\",null,{\"cid\":8,\"type\":\"EXCHANGE LIMIT\",\"symbol\":\"tBTCUSD\",\"amount\":\"-0.00000001\",\"price\":\"100000\",\"flags\":0}]",
                 text(length));
     }
 
     @Test
     void shouldRejectUnknownInstrument() {
-        assertThrows(IllegalArgumentException.class, () -> builder.newOrder(buffer, 0, 1, 99, 1, 1));
+        assertThrows(IllegalArgumentException.class, () -> builder.newOrder(buffer, 0, 1, 99, 1, 1, 0));
     }
 
     @Test
@@ -58,12 +59,12 @@ class BitfinexMessageBuilderTest {
     void shouldNotAllocateWhileBuildingOrders() {
         com.sun.management.ThreadMXBean threads = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
         for (int i = 0; i < 20_000; i++) {
-            builder.newOrder(buffer, 0, i, BTC_USD, 1_000_000L, 6_500_050_000_000L);
+            builder.newOrder(buffer, 0, i, BTC_USD, 1_000_000L, 6_500_050_000_000L, 0);
             builder.cancelOrder(buffer, 0, i);
         }
         long before = threads.getCurrentThreadAllocatedBytes();
         for (int i = 0; i < 20_000; i++) {
-            builder.newOrder(buffer, 0, i, BTC_USD, 1_000_000L, 6_500_050_000_000L);
+            builder.newOrder(buffer, 0, i, BTC_USD, 1_000_000L, 6_500_050_000_000L, 0);
             builder.cancelOrder(buffer, 0, i);
         }
         long allocated = threads.getCurrentThreadAllocatedBytes() - before;

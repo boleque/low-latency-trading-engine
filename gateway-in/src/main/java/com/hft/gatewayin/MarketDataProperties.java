@@ -4,6 +4,8 @@ import java.util.Objects;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+import com.hft.transport.IdleStrategyType;
+
 @ConfigurationProperties("gateway-in.market-data")
 public record MarketDataProperties(
         String channel,
