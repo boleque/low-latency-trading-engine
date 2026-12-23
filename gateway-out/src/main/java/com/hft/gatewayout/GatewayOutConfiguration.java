@@ -22,6 +22,7 @@ import com.hft.bitfinexconnector.BitfinexWebSocket;
 import com.hft.bitfinexconnector.out.BitfinexAuthMessageSupplier;
 import com.hft.bitfinexconnector.out.BitfinexAuthSigner;
 import com.hft.bitfinexconnector.out.BitfinexMessageBuilder;
+import com.hft.bitfinexconnector.out.BitfinexParser;
 import com.hft.order.OrderCommandAdapter;
 import com.hft.transport.AeronMessageReceiver;
 
@@ -93,17 +94,27 @@ public class GatewayOutConfiguration {
     }
 
     @Bean
+    public BitfinexEventListener bitfinexEventListener() {
+        return new BitfinexEventListener();
+    }
+
+    @Bean
     public GatewayOutAgent gatewayOutAgent(
             AeronResources aeronResources,
             RingBuffer inboundRingBuffer,
             BitfinexOrderCommandListener bitfinexOrderCommandListener,
+            BitfinexEventListener bitfinexEventListener,
+            ErrorHandler gatewayOutErrorHandler,
+            BitfinexProperties bitfinexProperties,
             OrderCommandProperties properties) {
         Subscription subscription = aeronResources.aeron()
                 .addSubscription(properties.channel(), properties.streamId());
         return new GatewayOutAgent(
                 new AeronMessageReceiver(subscription, new OrderCommandAdapter(bitfinexOrderCommandListener)),
                 inboundRingBuffer,
-                properties.fragmentLimit());
+                new BitfinexParser(bitfinexProperties.instruments(), bitfinexEventListener),
+                properties.fragmentLimit(),
+                gatewayOutErrorHandler);
     }
 
     @Bean
