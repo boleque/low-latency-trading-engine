@@ -52,7 +52,7 @@ public final class BitfinexWebSocket implements ExchangeWebSocket {
     private final URI uri;
     private final Duration reconnectDelay;
     private final SslContext sslContext;
-    private final Supplier<List<String>> openMessages;
+    private final Supplier<List<String>> onConnectMessages;
     private final AtomicBoolean reconnectRequested;
     private final EpochClock clock;
     private final ErrorHandler errorHandler;
@@ -76,7 +76,7 @@ public final class BitfinexWebSocket implements ExchangeWebSocket {
     public BitfinexWebSocket(
             RingBuffer inboundRingBuffer,
             RingBuffer outboundRingBuffer,
-            Supplier<List<String>> openMessages,
+            Supplier<List<String>> onConnectMessages,
             AtomicBoolean reconnectRequested,
             EpochClock clock,
             URI uri,
@@ -85,7 +85,7 @@ public final class BitfinexWebSocket implements ExchangeWebSocket {
             Runnable messageDropped) {
         this.inboundRingBuffer = Objects.requireNonNull(inboundRingBuffer, "inboundRingBuffer");
         this.outboundRingBuffer = Objects.requireNonNull(outboundRingBuffer, "outboundRingBuffer");
-        this.openMessages = Objects.requireNonNull(openMessages, "openMessages");
+        this.onConnectMessages = Objects.requireNonNull(onConnectMessages, "onConnectMessages");
         this.reconnectRequested = Objects.requireNonNull(reconnectRequested, "reconnectRequested");
         this.clock = Objects.requireNonNull(clock, "clock");
         this.uri = Objects.requireNonNull(uri, "uri");
@@ -186,7 +186,7 @@ public final class BitfinexWebSocket implements ExchangeWebSocket {
         channel = context.channel();
         reconnectRequested.set(false);
         writeInboundEvent(BitfinexRecordType.CONNECTED);
-        for (String text : openMessages.get()) {
+        for (String text : onConnectMessages.get()) {
             context.write(new TextWebSocketFrame(text));
         }
         context.flush();

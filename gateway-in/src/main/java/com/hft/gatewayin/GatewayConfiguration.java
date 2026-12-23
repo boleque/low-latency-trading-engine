@@ -87,11 +87,11 @@ public class GatewayConfiguration {
             ErrorHandler gatewayErrorHandler,
             GatewayMetrics gatewayMetrics,
             BitfinexProperties properties) {
-        List<String> openMessages = BitfinexBookCommands.openMessages(properties.symbols(), properties.bookLength());
+        List<String> onConnectMessages = BitfinexBookCommands.onConnectMessages(properties.symbols(), properties.bookLength());
         BitfinexWebSocket webSocket = new BitfinexWebSocket(
                 inboundRingBuffer,
                 outboundRingBuffer,
-                () -> openMessages,
+                () -> onConnectMessages,
                 snapshotRequested,
                 SystemEpochClock.INSTANCE,
                 properties.websocketUrl(),
