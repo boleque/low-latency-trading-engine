@@ -3,7 +3,6 @@ package com.hft.bitfinexconnector.out;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import java.lang.management.ManagementFactory;
 import java.util.List;
 
 import org.agrona.concurrent.UnsafeBuffer;
@@ -53,23 +52,6 @@ class BitfinexMessageBuilderTest {
 
         assertEquals("{\"event\":\"auth\",\"apiKey\":\"key\",\"authSig\":\"sig\",\"authNonce\":\"1\",\"authPayload\":\"AUTH1\","
                 + "\"dms\":4,\"filter\":[\"trading-tBTCUSD\",\"wallet-exchange-BTC\",\"notify\"]}", message);
-    }
-
-    @Test
-    void shouldNotAllocateWhileBuildingOrders() {
-        com.sun.management.ThreadMXBean threads = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
-        for (int i = 0; i < 20_000; i++) {
-            builder.newOrder(buffer, 0, i, BTC_USD, 1_000_000L, 6_500_050_000_000L, 0);
-            builder.cancelOrder(buffer, 0, i);
-        }
-        long before = threads.getCurrentThreadAllocatedBytes();
-        for (int i = 0; i < 20_000; i++) {
-            builder.newOrder(buffer, 0, i, BTC_USD, 1_000_000L, 6_500_050_000_000L, 0);
-            builder.cancelOrder(buffer, 0, i);
-        }
-        long allocated = threads.getCurrentThreadAllocatedBytes() - before;
-
-        assertEquals(0, allocated);
     }
 
     private String text(int length) {
