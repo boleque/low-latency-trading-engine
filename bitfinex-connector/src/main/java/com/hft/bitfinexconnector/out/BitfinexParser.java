@@ -1,4 +1,4 @@
-package com.hft.gatewayout.acl.bitfinex;
+package com.hft.bitfinexconnector.out;
 
 import java.util.List;
 import java.util.Objects;

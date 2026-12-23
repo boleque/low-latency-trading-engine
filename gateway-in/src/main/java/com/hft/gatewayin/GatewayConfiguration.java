@@ -24,9 +24,9 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.DependsOn;
 
 import com.hft.bitfinexconnector.BitfinexWebSocket;
-import com.hft.bitfinexconnector.marketdata.BitfinexBookCommands;
-import com.hft.bitfinexconnector.marketdata.BitfinexBookParser;
-import com.hft.bitfinexconnector.marketdata.BitfinexBookHandler;
+import com.hft.bitfinexconnector.in.BitfinexBookCommands;
+import com.hft.bitfinexconnector.in.BitfinexBookParser;
+import com.hft.bitfinexconnector.in.BitfinexBookHandler;
 import com.hft.gatewayin.marketdata.PublishingMarketDataListener;
 import com.hft.gatewayin.metrics.GatewayMetrics;
 import com.hft.marketdata.MarketDataListener;

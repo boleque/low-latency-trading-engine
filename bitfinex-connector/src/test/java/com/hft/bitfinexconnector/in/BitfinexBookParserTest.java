@@ -1,4 +1,4 @@
-package com.hft.bitfinexconnector.marketdata;
+package com.hft.bitfinexconnector.in;
 
 import java.io.IOException;
 import java.io.InputStream;

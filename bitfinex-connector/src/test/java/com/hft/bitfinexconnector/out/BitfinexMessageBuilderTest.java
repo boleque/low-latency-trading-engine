@@ -1,4 +1,4 @@
-package com.hft.gatewayout.acl.bitfinex;
+package com.hft.bitfinexconnector.out;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;

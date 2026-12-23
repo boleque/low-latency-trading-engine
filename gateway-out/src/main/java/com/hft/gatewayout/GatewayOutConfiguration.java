@@ -19,9 +19,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import com.hft.bitfinexconnector.BitfinexWebSocket;
-import com.hft.gatewayout.acl.bitfinex.BitfinexAuthMessageSupplier;
-import com.hft.gatewayout.acl.bitfinex.BitfinexAuthSigner;
-import com.hft.gatewayout.acl.bitfinex.BitfinexMessageBuilder;
+import com.hft.bitfinexconnector.out.BitfinexAuthMessageSupplier;
+import com.hft.bitfinexconnector.out.BitfinexAuthSigner;
+import com.hft.bitfinexconnector.out.BitfinexMessageBuilder;
 import com.hft.order.OrderCommandAdapter;
 import com.hft.transport.AeronMessageReceiver;
 

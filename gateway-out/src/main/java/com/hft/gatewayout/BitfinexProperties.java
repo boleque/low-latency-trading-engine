@@ -7,7 +7,7 @@ import java.util.Objects;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-import com.hft.gatewayout.acl.bitfinex.BitfinexInstrument;
+import com.hft.bitfinexconnector.out.BitfinexInstrument;
 
 @ConfigurationProperties("gateway-out.bitfinex")
 public record BitfinexProperties(

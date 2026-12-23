@@ -1,4 +1,4 @@
-package com.hft.bitfinexconnector.marketdata;
+package com.hft.bitfinexconnector.in;
 
 import java.util.ArrayList;
 import java.util.List;

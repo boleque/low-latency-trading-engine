@@ -1,4 +1,4 @@
-package com.hft.bitfinexconnector.marketdata;
+package com.hft.bitfinexconnector.in;
 
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
