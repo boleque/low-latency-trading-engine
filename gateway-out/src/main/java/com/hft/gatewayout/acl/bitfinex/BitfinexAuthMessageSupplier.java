@@ -3,39 +3,41 @@ package com.hft.gatewayout.acl.bitfinex;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Supplier;
 
-public final class BitfinexAuthMessageSupplier {
+public final class BitfinexAuthMessageSupplier implements Supplier<List<String>> {
 
     private static final int DEAD_MAN_SWITCH = 4;
     private static final String NOTIFICATIONS = "notify";
 
+    private final BitfinexMessageBuilder messageBuilder;
     private final BitfinexAuthSigner signer;
     private final String apiKey;
-    private final String filter;
+    private final List<String> filter;
 
-    public BitfinexAuthMessageSupplier(BitfinexAuthSigner signer, String apiKey, List<BitfinexInstrument> instruments) {
+    public BitfinexAuthMessageSupplier(
+            BitfinexMessageBuilder messageBuilder,
+            BitfinexAuthSigner signer,
+            String apiKey,
+            List<BitfinexInstrument> instruments) {
+        this.messageBuilder = Objects.requireNonNull(messageBuilder, "messageBuilder");
         this.signer = Objects.requireNonNull(signer, "signer");
         this.apiKey = Objects.requireNonNull(apiKey, "apiKey");
         this.filter = filter(instruments);
     }
 
-    public String create() {
-        AuthSignature signature = signer.sign();
-        return "{\"event\":\"auth\",\"apiKey\":\"" + apiKey
-                + "\",\"authSig\":\"" + signature.signature()
-                + "\",\"authNonce\":\"" + signature.nonce()
-                + "\",\"authPayload\":\"" + signature.payload()
-                + "\",\"dms\":" + DEAD_MAN_SWITCH
-                + ",\"filter\":" + filter + "}";
+    @Override
+    public List<String> get() {
+        return List.of(messageBuilder.auth(apiKey, signer.sign(), DEAD_MAN_SWITCH, filter));
     }
 
-    private static String filter(List<BitfinexInstrument> instruments) {
-        List<String> channels = new ArrayList<>();
+    private static List<String> filter(List<BitfinexInstrument> instruments) {
+        List<String> filter = new ArrayList<>();
         for (BitfinexInstrument instrument : instruments) {
-            channels.add("\"trading-" + instrument.symbol() + "\"");
-            channels.add("\"wallet-exchange-" + instrument.baseCurrency() + "\"");
+            filter.add("trading-" + instrument.symbol());
+            filter.add("wallet-exchange-" + instrument.baseCurrency());
         }
-        channels.add("\"" + NOTIFICATIONS + "\"");
-        return "[" + String.join(",", channels) + "]";
+        filter.add(NOTIFICATIONS);
+        return List.copyOf(filter);
     }
 }

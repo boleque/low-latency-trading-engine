@@ -48,11 +48,11 @@ class BitfinexMessageBuilderTest {
 
     @Test
     void shouldBuildAuth() {
-        int length = builder.auth(buffer, 0, "key", "sig", "1", "AUTH1", 4,
+        String message = builder.auth("key", new AuthSignature("1", "AUTH1", "sig"), 4,
                 List.of("trading-tBTCUSD", "wallet-exchange-BTC", "notify"));
 
         assertEquals("{\"event\":\"auth\",\"apiKey\":\"key\",\"authSig\":\"sig\",\"authNonce\":\"1\",\"authPayload\":\"AUTH1\","
-                + "\"dms\":4,\"filter\":[\"trading-tBTCUSD\",\"wallet-exchange-BTC\",\"notify\"]}", text(length));
+                + "\"dms\":4,\"filter\":[\"trading-tBTCUSD\",\"wallet-exchange-BTC\",\"notify\"]}", message);
     }
 
     @Test

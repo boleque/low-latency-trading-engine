@@ -24,14 +24,6 @@ public final class BitfinexMessageBuilder {
     private static final byte[] FLAGS = ascii("\",\"flags\":");
     private static final byte[] ID = ascii("\"id\":");
 
-    private static final byte[] AUTH_START = ascii("{\"event\":\"auth\",\"apiKey\":\"");
-    private static final byte[] AUTH_SIG = ascii("\",\"authSig\":\"");
-    private static final byte[] AUTH_NONCE = ascii("\",\"authNonce\":\"");
-    private static final byte[] AUTH_PAYLOAD = ascii("\",\"authPayload\":\"");
-    private static final byte[] AUTH_DMS = ascii("\",\"dms\":");
-    private static final byte[] AUTH_FILTER = ascii(",\"filter\":[");
-    private static final byte[] AUTH_END = ascii("]}");
-
     private final Long2ObjectHashMap<byte[]> symbolsByInstrumentId = new Long2ObjectHashMap<>();
 
     public BitfinexMessageBuilder(List<BitfinexInstrument> instruments) {
@@ -40,31 +32,17 @@ public final class BitfinexMessageBuilder {
         }
     }
 
-    public int auth(MutableDirectBuffer buffer, int offset,
-                    String apiKey, String authSig, String authNonce, String authPayload,
-                    int dms, List<String> filter) {
-        int position = offset;
-        position += putBytes(buffer, position, AUTH_START);
-        position += buffer.putStringWithoutLengthAscii(position, apiKey);
-        position += putBytes(buffer, position, AUTH_SIG);
-        position += buffer.putStringWithoutLengthAscii(position, authSig);
-        position += putBytes(buffer, position, AUTH_NONCE);
-        position += buffer.putStringWithoutLengthAscii(position, authNonce);
-        position += putBytes(buffer, position, AUTH_PAYLOAD);
-        position += buffer.putStringWithoutLengthAscii(position, authPayload);
-        position += putBytes(buffer, position, AUTH_DMS);
-        position += buffer.putIntAscii(position, dms);
-        position += putBytes(buffer, position, AUTH_FILTER);
-        for (int i = 0; i < filter.size(); i++) {
-            if (i > 0) {
-                buffer.putByte(position++, (byte) ',');
-            }
-            buffer.putByte(position++, (byte) '"');
-            position += buffer.putStringWithoutLengthAscii(position, filter.get(i));
-            buffer.putByte(position++, (byte) '"');
-        }
-        position += putBytes(buffer, position, AUTH_END);
-        return position - offset;
+    /**
+     * Builds the auth message as a String, not into a buffer like the order commands: it is sent once per
+     * connection, right after the handshake, so it is not on the hot path and allocation does not matter.
+     */
+    public String auth(String apiKey, AuthSignature signature, int dms, List<String> filter) {
+        return "{\"event\":\"auth\",\"apiKey\":\"" + apiKey
+                + "\",\"authSig\":\"" + signature.signature()
+                + "\",\"authNonce\":\"" + signature.nonce()
+                + "\",\"authPayload\":\"" + signature.payload()
+                + "\",\"dms\":" + dms
+                + ",\"filter\":[\"" + String.join("\",\"", filter) + "\"]}";
     }
 
     public int newOrder(MutableDirectBuffer buffer, int offset,
