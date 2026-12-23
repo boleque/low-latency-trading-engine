@@ -8,8 +8,8 @@ gateway-out:
     reconnect-delay: 5s
     inbound-ring-buffer-capacity: 1048576
     instruments:
-      - symbol: tBTCUSD
-        base-currency: BTC
+      - symbol: "tTESTBTC:TESTUSD"
+        base-currency: TESTBTC
         instrument-id: 1
     api-key: ${BITFINEX_API_KEY:}
     api-secret: ${BITFINEX_API_SECRET:}

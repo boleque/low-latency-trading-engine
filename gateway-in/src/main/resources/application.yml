@@ -8,7 +8,7 @@ gateway-in:
     reconnect-delay: 5s
     book-length: 25
     products:
-      - symbol: tBTCUSD
+      - symbol: "tTESTBTC:TESTUSD"
         instrument-id: 1
   market-data:
     channel: aeron:udp?endpoint=localhost:40123
