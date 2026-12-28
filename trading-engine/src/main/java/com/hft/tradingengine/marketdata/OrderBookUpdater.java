@@ -4,6 +4,8 @@ import java.util.Objects;
 
 import org.agrona.ErrorHandler;
 import org.agrona.collections.Long2ObjectHashMap;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import com.hft.marketdata.MarketDataListener;
 import com.hft.marketdata.sbe.Side;
@@ -12,6 +14,8 @@ import com.hft.tradingengine.orderbook.OrderBookManager;
 import com.hft.tradingengine.strategy.Strategy;
 
 public final class OrderBookUpdater implements MarketDataListener {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(OrderBookUpdater.class);
 
     private final OrderBookManager orderBookManager;
     private final Long2ObjectHashMap<Strategy[]> strategiesByInstrumentId;
@@ -70,6 +74,8 @@ public final class OrderBookUpdater implements MarketDataListener {
 
     @Override
     public void onSnapshotStart(long instrumentId, long sequenceNumber, long expectedOrderCount) {
+        LOGGER.info("Snapshot start instrumentId={} sequenceNumber={} expectedOrderCount={}",
+                instrumentId, sequenceNumber, expectedOrderCount);
         try {
             reportSnapshot(orderBookManager.startSnapshotSync(instrumentId, sequenceNumber, expectedOrderCount),
                     instrumentId, sequenceNumber);
@@ -80,6 +86,8 @@ public final class OrderBookUpdater implements MarketDataListener {
 
     @Override
     public void onSnapshotOrder(long instrumentId, long orderId, Side side, long price, long quantity) {
+        LOGGER.info("Snapshot order instrumentId={} orderId={} side={} price={} quantity={}",
+                instrumentId, orderId, side, price, quantity);
         try {
             report(orderBookManager.addSnapshot(instrumentId, orderId, price, quantity, toDomainSide(side)),
                     instrumentId, orderId);
@@ -92,6 +100,7 @@ public final class OrderBookUpdater implements MarketDataListener {
     public void onSnapshotEnd(long instrumentId, long sequenceNumber) {
         try {
             OperationResult result = orderBookManager.endSnapshotSync(instrumentId, sequenceNumber);
+            LOGGER.info("Snapshot end instrumentId={} sequenceNumber={} result={}", instrumentId, sequenceNumber, result);
             reportSnapshot(result, instrumentId, sequenceNumber);
             if (result == OperationResult.APPLIED) {
                 notifyStrategies(instrumentId);

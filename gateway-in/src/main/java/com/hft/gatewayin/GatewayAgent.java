@@ -53,8 +53,11 @@ public final class GatewayAgent implements Agent {
         // a fresh snapshot is requested once the engine connects, so the book is rebuilt
         // from a state that already includes the discarded events.
         if (!engineConnected.getAsBoolean()) {
-            resynchronizationPending = true;
-            return ringBuffer.read(discarder);
+            int discarded = ringBuffer.read(discarder);
+            if (discarded > 0) {
+                resynchronizationPending = true;
+            }
+            return discarded;
         }
 
         if (resynchronizationPending) {

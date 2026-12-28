@@ -3,6 +3,8 @@ package com.hft.gatewayout;
 import java.util.Objects;
 
 import org.agrona.concurrent.UnsafeBuffer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import com.hft.exchangeconnector.ExchangeWebSocket;
 import com.hft.bitfinexconnector.out.BitfinexMessageBuilder;
@@ -10,6 +12,8 @@ import com.hft.order.OrderCommandListener;
 import com.hft.order.sbe.Side;
 
 public final class BitfinexOrderCommandListener implements OrderCommandListener {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(BitfinexOrderCommandListener.class);
 
     /**
      * Largest command the outbound ring buffer accepts. Agrona's OneToOneRingBuffer limits one message
@@ -34,6 +38,7 @@ public final class BitfinexOrderCommandListener implements OrderCommandListener 
         long amount = side == Side.BUY ? quantity : -quantity;
         int flags = postOnly ? BitfinexMessageBuilder.POST_ONLY_FLAG : 0;
         int length = messageBuilder.newOrder(command, 0, clientOrderId, instrumentId, amount, price, flags);
+        LOGGER.info("Sending new order: {}", command.getStringWithoutLengthAscii(0, length));
         if (!webSocket.send(command, 0, length)) {
             throw new IllegalStateException("New order is not sent to the exchange: clientOrderId=" + clientOrderId);
         }
