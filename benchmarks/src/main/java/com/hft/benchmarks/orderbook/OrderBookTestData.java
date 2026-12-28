@@ -10,11 +10,16 @@ import com.hft.tradingengine.orderbook.Side;
 /** Books and random samples shared by the order book benchmarks. */
 final class OrderBookTestData {
 
-    static final long QUANTITY = 100_000_000L;
-    /** Neighbour levels are 2.0 apart, so there is room for a new level in the middle. */
-    static final long LEVEL_STEP = 200_000_000L;
+    /** Prices and quantities are stored as integers scaled by 10^8: 1.0 is 100_000_000. */
+    private static final long SCALE = 100_000_000L;
 
-    private static final long BEST_BID = 50_000L * LEVEL_STEP;
+    /** Size of one order in the base currency: 1.0 BTC for BTC/USD. */
+    static final long QUANTITY = 1 * SCALE;
+    /** Price difference between neighbour levels: 2.0 USD, so there is room for a new level in the middle. */
+    static final long LEVEL_STEP = 2 * SCALE;
+
+    /** Highest buy price in the book: 100 000 USD. */
+    private static final long BEST_BID = 100_000 * SCALE;
     private static final long SEED = 42;
 
     private OrderBookTestData() {

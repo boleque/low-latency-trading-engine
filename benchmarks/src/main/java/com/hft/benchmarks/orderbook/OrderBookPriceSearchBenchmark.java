@@ -35,7 +35,12 @@ public class OrderBookPriceSearchBenchmark {
     private static final int SAMPLES = 1 << 12;
     private static final long ORDER_ID = Integer.MAX_VALUE;
 
-    /** 0 means binary search only. */
+    /**
+     * How many levels, starting from the best price, are checked one by one before the binary search of the rest.
+     * The linear part is fast for prices near the best one, the binary part limits the cost of deep prices.
+     * 0 means binary search only; a value not less than {@code levels} means linear search only.
+     * The trading engine uses 8 ({@code order-book.linear-search-levels}).
+     */
     @Param({"0", "4", "8", "16", "32"})
     private int linearSearchLevels;
 
