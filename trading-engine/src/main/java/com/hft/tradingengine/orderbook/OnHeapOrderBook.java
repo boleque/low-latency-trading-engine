@@ -12,18 +12,18 @@ public final class OnHeapOrderBook implements OrderBook {
 
     private final Long2ObjectHashMap<Order> ordersById = new Long2ObjectHashMap<>();
 
-    private final ArrayDeque<Order> freeOrders = new ArrayDeque<>();
+    private final ArrayDeque<Order> orderPool = new ArrayDeque<>();
 
-    private final ArrayDeque<PriceLevel> freePriceLevels = new ArrayDeque<>();
+    private final ArrayDeque<PriceLevel> priceLevelPool = new ArrayDeque<>();
 
     public OnHeapOrderBook(int orderCapacity, int priceLevelCapacity, int linearSearchLevels) {
         bids = new PriceLevels(Side.BID, priceLevelCapacity, linearSearchLevels);
         asks = new PriceLevels(Side.ASK, priceLevelCapacity, linearSearchLevels);
         for (int i = 0; i < orderCapacity; i++) {
-            freeOrders.push(new Order());
+            orderPool.push(new Order());
         }
         for (int i = 0; i < priceLevelCapacity; i++) {
-            freePriceLevels.push(new PriceLevel());
+            priceLevelPool.push(new PriceLevel());
         }
     }
 
@@ -146,19 +146,19 @@ public final class OnHeapOrderBook implements OrderBook {
         PriceLevel priceLevel = order.level;
         if (priceLevel.orderCount == 1) {
             getPriceLevels(order.getSide()).remove(priceLevel.price);
-            freePriceLevels.push(priceLevel);
+            priceLevelPool.push(priceLevel);
         } else {
             priceLevel.quantity -= order.quantity;
             priceLevel.orderCount--;
         }
-        freeOrders.push(order);
+        orderPool.push(order);
         return OperationResult.APPLIED;
     }
 
     @Override
     public void clear() {
         for (Order order : ordersById.values()) {
-            freeOrders.push(order);
+            orderPool.push(order);
         }
         ordersById.clear();
         releasePriceLevels(bids);
@@ -167,18 +167,18 @@ public final class OnHeapOrderBook implements OrderBook {
 
     private void releasePriceLevels(PriceLevels priceLevels) {
         for (int level = 0; level < priceLevels.size(); level++) {
-            freePriceLevels.push(priceLevels.get(level));
+            priceLevelPool.push(priceLevels.get(level));
         }
         priceLevels.clear();
     }
 
     private Order acquireOrder() {
-        Order order = freeOrders.poll();
+        Order order = orderPool.poll();
         return order != null ? order : new Order();
     }
 
     private PriceLevel acquirePriceLevel(long price) {
-        PriceLevel priceLevel = freePriceLevels.poll();
+        PriceLevel priceLevel = priceLevelPool.poll();
         return (priceLevel != null ? priceLevel : new PriceLevel()).init(price);
     }
 
