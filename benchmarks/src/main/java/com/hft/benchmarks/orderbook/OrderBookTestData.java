@@ -8,21 +8,23 @@ import com.hft.tradingengine.orderbook.OrderBook;
 import com.hft.tradingengine.orderbook.Side;
 
 /** Books and random samples shared by the order book benchmarks. */
-final class OrderBooks {
+final class OrderBookTestData {
 
     static final long QUANTITY = 100_000_000L;
-    /** Distance between neighbour price levels; the price in the middle is free for a new level. */
+    /** Neighbour levels are 2.0 apart, so there is room for a new level in the middle. */
     static final long LEVEL_STEP = 200_000_000L;
 
     private static final long BEST_BID = 50_000L * LEVEL_STEP;
     private static final long SEED = 42;
 
-    private OrderBooks() {
+    private OrderBookTestData() {
     }
 
     /** Book with one order per level on both sides; order {@code i} is the bid at level {@code i}, 0 is the best. */
     static OrderBook create(int levels, int linearSearchLevels) {
-        OrderBook orderBook = new OnHeapOrderBook(4 * levels, 4 * levels, linearSearchLevels);
+        // Twice as many pooled objects as the book holds, so nothing is allocated during the measurement.
+        int poolCapacity = 2 * (2 * levels);
+        OrderBook orderBook = new OnHeapOrderBook(poolCapacity, poolCapacity, linearSearchLevels);
         for (int level = 0; level < levels; level++) {
             requireApplied(orderBook.addOrder(level, bidPrice(level), QUANTITY, Side.BID));
             requireApplied(orderBook.addOrder(

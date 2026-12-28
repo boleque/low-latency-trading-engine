@@ -54,13 +54,13 @@ public class OrderBookPriceSearchBenchmark {
 
     @Setup
     public void setUp() {
-        orderBook = OrderBooks.create(levels, linearSearchLevels);
+        orderBook = OrderBookTestData.create(levels, linearSearchLevels);
         existingPrices = new long[SAMPLES];
         newPrices = new long[SAMPLES];
-        int[] samples = OrderBooks.randomLevels(SAMPLES, touchedLevels);
+        int[] samples = OrderBookTestData.randomLevels(SAMPLES, touchedLevels);
         for (int i = 0; i < SAMPLES; i++) {
-            existingPrices[i] = OrderBooks.bidPrice(samples[i]);
-            newPrices[i] = existingPrices[i] + OrderBooks.LEVEL_STEP / 2;
+            existingPrices[i] = OrderBookTestData.bidPrice(samples[i]);
+            newPrices[i] = existingPrices[i] + OrderBookTestData.LEVEL_STEP / 2;
             checkSample(existingPrices[i]);
             checkSample(newPrices[i]);
         }
@@ -86,13 +86,13 @@ public class OrderBookPriceSearchBenchmark {
     }
 
     private void addAndDelete(long price, Blackhole blackhole) {
-        blackhole.consume(orderBook.addOrder(ORDER_ID, price, OrderBooks.QUANTITY, Side.BID));
+        blackhole.consume(orderBook.addOrder(ORDER_ID, price, OrderBookTestData.QUANTITY, Side.BID));
         blackhole.consume(orderBook.deleteOrder(ORDER_ID));
     }
 
     private void checkSample(long price) {
-        OrderBooks.requireApplied(orderBook.addOrder(ORDER_ID, price, OrderBooks.QUANTITY, Side.BID));
-        OrderBooks.requireApplied(orderBook.deleteOrder(ORDER_ID));
+        OrderBookTestData.requireApplied(orderBook.addOrder(ORDER_ID, price, OrderBookTestData.QUANTITY, Side.BID));
+        OrderBookTestData.requireApplied(orderBook.deleteOrder(ORDER_ID));
     }
 
     private int nextSample() {

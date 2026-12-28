@@ -38,16 +38,16 @@ public class OrderBookModifyBenchmark {
 
     @Setup
     public void setUp() {
-        orderBook = OrderBooks.create(levels, LINEAR_SEARCH_LEVELS);
-        orderIds = OrderBooks.randomLevels(SAMPLES, levels);
+        orderBook = OrderBookTestData.create(levels, LINEAR_SEARCH_LEVELS);
+        orderIds = OrderBookTestData.randomLevels(SAMPLES, levels);
         for (int orderId : orderIds) {
-            OrderBooks.requireApplied(orderBook.modifyOrder(orderId, OrderBooks.QUANTITY));
+            OrderBookTestData.requireApplied(orderBook.modifyOrder(orderId, OrderBookTestData.QUANTITY));
         }
     }
 
     @Benchmark
     public OperationResult modifyOrder() {
         int sample = next++;
-        return orderBook.modifyOrder(orderIds[sample & (SAMPLES - 1)], OrderBooks.QUANTITY + (sample & 1));
+        return orderBook.modifyOrder(orderIds[sample & (SAMPLES - 1)], OrderBookTestData.QUANTITY + (sample & 1));
     }
 }
