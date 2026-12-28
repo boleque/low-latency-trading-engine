@@ -21,6 +21,7 @@
         <module>trading-engine</module>
         <module>gateway-in</module>
         <module>gateway-out</module>
+        <module>exchange-simulator</module>
     </modules>
 
     <properties>
