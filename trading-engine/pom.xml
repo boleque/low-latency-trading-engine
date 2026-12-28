@@ -94,6 +94,8 @@
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <version>${spring-boot.version}</version>
                 <configuration>
+                    <!-- The plain jar stays the main artifact, so other modules can depend on it. -->
+                    <classifier>exec</classifier>
                     <jvmArguments>${jdk.internal.misc.opens}</jvmArguments>
                 </configuration>
                 <executions>

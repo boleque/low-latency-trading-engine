@@ -21,6 +21,7 @@
         <module>trading-engine</module>
         <module>gateway-in</module>
         <module>gateway-out</module>
+        <module>benchmarks</module>
     </modules>
 
     <properties>
@@ -36,6 +37,7 @@
         <spring-boot.version>3.4.3</spring-boot.version>
         <netty.version>4.1.118.Final</netty.version>
         <slf4j.version>2.0.16</slf4j.version>
+        <jmh.version>1.37</jmh.version>
     </properties>
 
     <dependencyManagement>
