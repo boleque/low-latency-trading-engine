@@ -108,11 +108,7 @@ public final class OnHeapOrderBook implements OrderBook {
             return OperationResult.INVALID_PRICE;
         }
 
-        PriceLevel priceLevel = priceLevels.find(price);
-        if (priceLevel == null) {
-            priceLevel = acquirePriceLevel(price);
-            priceLevels.insert(priceLevel);
-        }
+        PriceLevel priceLevel = priceLevels.findOrInsert(price, priceLevelPool);
         priceLevel.quantity += quantity;
         priceLevel.orderCount++;
 
@@ -175,11 +171,6 @@ public final class OnHeapOrderBook implements OrderBook {
     private Order acquireOrder() {
         Order order = orderPool.poll();
         return order != null ? order : new Order();
-    }
-
-    private PriceLevel acquirePriceLevel(long price) {
-        PriceLevel priceLevel = priceLevelPool.poll();
-        return (priceLevel != null ? priceLevel : new PriceLevel()).init(price);
     }
 
     private PriceLevels getPriceLevels(Side side) {

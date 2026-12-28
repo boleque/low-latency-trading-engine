@@ -1,5 +1,6 @@
 package com.hft.tradingengine.orderbook;
 
+import java.util.ArrayDeque;
 import java.util.Arrays;
 
 final class PriceLevels {
@@ -21,13 +22,22 @@ final class PriceLevels {
         this.levels = new PriceLevel[initialCapacity];
     }
 
-    PriceLevel find(long price) {
+    /**
+     * Returns the level with this price. If there is none, takes a level from the pool and inserts it at the
+     * position found by the same search. An empty pool is not an error: a new level is created.
+     */
+    PriceLevel findOrInsert(long price, ArrayDeque<PriceLevel> pool) {
         int index = indexOf(price);
-        return index >= 0 ? levels[index] : null;
+        if (index >= 0) {
+            return levels[index];
+        }
+        PriceLevel pooled = pool.poll();
+        PriceLevel level = (pooled != null ? pooled : new PriceLevel()).init(price);
+        insertAt(-(index + 1), level);
+        return level;
     }
 
-    void insert(PriceLevel level) {
-        int index = -(indexOf(level.price) + 1);
+    private void insertAt(int index, PriceLevel level) {
         ensureCapacity();
         System.arraycopy(prices, index, prices, index + 1, size - index);
         System.arraycopy(levels, index, levels, index + 1, size - index);
@@ -62,6 +72,7 @@ final class PriceLevels {
         return level >= 0 && level < size ? levels[size - 1 - level] : null;
     }
 
+    /** Index of the price, or {@code -(insertion point + 1)} if it is absent, as in {@link Arrays#binarySearch}. */
     private int indexOf(long price) {
         int linearEnd = Math.max(size - linearSearchLevels, 0);
         int i = size - 1;

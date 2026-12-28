@@ -1,6 +1,8 @@
 package com.hft.tradingengine.orderbook;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 import org.junit.jupiter.params.ParameterizedTest;
@@ -9,7 +11,6 @@ import org.junit.jupiter.params.provider.EnumSource;
 import static com.hft.tradingengine.orderbook.OrderBook.NULL_PRICE;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 public class PriceLevelsTest {
@@ -27,7 +28,6 @@ public class PriceLevelsTest {
 
         assertAll(
                 () -> assertEquals(NULL_PRICE, priceLevels.bestPrice()),
-                () -> assertNull(priceLevels.find(100)),
                 () -> assertEquals(List.of(), pricesOf(priceLevels))
         );
     }
@@ -49,19 +49,49 @@ public class PriceLevelsTest {
         PriceLevels priceLevels = new PriceLevels(side, 4, LINEAR_SEARCH_LEVELS);
         List<PriceLevel> inserted = new ArrayList<>();
         for (long price : SHUFFLED_PRICES) {
-            PriceLevel level = new PriceLevel().init(price);
-            priceLevels.insert(level);
-            inserted.add(level);
+            inserted.add(priceLevels.findOrInsert(price, new ArrayDeque<>()));
         }
 
         for (PriceLevel level : inserted) {
-            assertSame(level, priceLevels.find(level.getPrice()));
+            assertSame(level, priceLevels.findOrInsert(level.getPrice(), new ArrayDeque<>()));
         }
+        assertEquals(SHUFFLED_PRICES.length, priceLevels.size());
+    }
+
+    @ParameterizedTest
+    @EnumSource(Side.class)
+    void shouldInsertAbsentPricesInOrder(Side side) {
+        PriceLevels priceLevels = filled(side, 4);
+        List<Long> expected = bestFirst(side, 10, 200);
+        for (long price : new long[] {5, 15, 195, 205}) {
+            priceLevels.findOrInsert(price, new ArrayDeque<>());
+            expected.add(price);
+        }
+
+        expected.sort(side == Side.BID ? Comparator.reverseOrder() : Comparator.naturalOrder());
+        assertEquals(expected, pricesOf(priceLevels));
+    }
+
+    @ParameterizedTest
+    @EnumSource(Side.class)
+    void shouldTakeLevelFromPoolOnlyForAbsentPrice(Side side) {
+        PriceLevels priceLevels = new PriceLevels(side, 4, LINEAR_SEARCH_LEVELS);
+        PriceLevel used = new PriceLevel().init(300);
+        used.quantity = 7;
+        used.orderCount = 2;
+        PriceLevel spare = new PriceLevel();
+        ArrayDeque<PriceLevel> pool = new ArrayDeque<>(List.of(used, spare));
+
+        PriceLevel inserted = priceLevels.findOrInsert(100, pool);
+        PriceLevel found = priceLevels.findOrInsert(100, pool);
+
         assertAll(
-                () -> assertNull(priceLevels.find(5)),
-                () -> assertNull(priceLevels.find(15)),
-                () -> assertNull(priceLevels.find(195)),
-                () -> assertNull(priceLevels.find(205))
+                () -> assertSame(used, inserted),
+                () -> assertSame(used, found),
+                () -> assertEquals(100, inserted.getPrice()),
+                () -> assertEquals(0, inserted.getQuantity()),
+                () -> assertEquals(0, inserted.getOrderCount()),
+                () -> assertEquals(1, pool.size())
         );
     }
 
@@ -82,10 +112,7 @@ public class PriceLevelsTest {
         expected.remove(Long.valueOf(worst));
         assertAll(
                 () -> assertEquals(expected, pricesOf(priceLevels)),
-                () -> assertEquals(side == Side.BID ? 190 : 20, priceLevels.bestPrice()),
-                () -> assertNull(priceLevels.find(best)),
-                () -> assertNull(priceLevels.find(100)),
-                () -> assertNull(priceLevels.find(worst))
+                () -> assertEquals(side == Side.BID ? 190 : 20, priceLevels.bestPrice())
         );
     }
 
@@ -100,7 +127,7 @@ public class PriceLevelsTest {
     private static PriceLevels filled(Side side, int initialCapacity) {
         PriceLevels priceLevels = new PriceLevels(side, initialCapacity, LINEAR_SEARCH_LEVELS);
         for (long price : SHUFFLED_PRICES) {
-            priceLevels.insert(new PriceLevel().init(price));
+            priceLevels.findOrInsert(price, new ArrayDeque<>());
         }
         return priceLevels;
     }
