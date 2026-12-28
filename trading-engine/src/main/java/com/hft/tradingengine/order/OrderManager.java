@@ -5,6 +5,8 @@ import java.util.Objects;
 import com.hft.order.sbe.Side;
 import org.agrona.collections.Long2ObjectHashMap;
 import org.agrona.concurrent.EpochClock;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import com.hft.order.OrderCommandPublisher;
 import com.hft.transport.SendResult;
@@ -20,6 +22,8 @@ import com.hft.tradingengine.strategy.SignalListener;
  * <p>
  */
 public final class OrderManager implements SignalListener {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(OrderManager.class);
 
     private final OrderCommandPublisher orderCommandPublisher;
     private final Long2ObjectHashMap<InstrumentState> statesByInstrumentId = new Long2ObjectHashMap<>();
@@ -65,6 +69,8 @@ public final class OrderManager implements SignalListener {
 
         long clientOrderId = nextClientOrderId();
         SendResult result = orderCommandPublisher.publishNewOrder(clientOrderId, instrumentId, side, price, quantity, true);
+        LOGGER.info("New order cid={} instrumentId={} side={} price={} quantity={} strength={} result={}",
+                clientOrderId, instrumentId, side, price, quantity, strength, result);
         if (result != SendResult.ACCEPTED) {
             return;
         }

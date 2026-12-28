@@ -37,6 +37,8 @@ import org.agrona.concurrent.EpochClock;
 import org.agrona.concurrent.MessageHandler;
 import org.agrona.concurrent.UnsafeBuffer;
 import org.agrona.concurrent.ringbuffer.RingBuffer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import com.hft.exchangeconnector.ExchangeWebSocket;
 
@@ -44,6 +46,7 @@ import static com.hft.bitfinexconnector.BitfinexRecordType.MESSAGE;
 
 public final class BitfinexWebSocket implements ExchangeWebSocket {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(BitfinexWebSocket.class);
     private static final UnsafeBuffer EMPTY = new UnsafeBuffer(new byte[0]);
     private static final int HTTPS_PORT = 443;
     // https://github.com/netty/netty/blob/4.1/example/src/main/java/io/netty/example/http/websocketx/client/WebSocketClient.java
@@ -152,6 +155,7 @@ public final class BitfinexWebSocket implements ExchangeWebSocket {
 
     private void reconnectIfRunning() {
         if (!stopped) {
+            LOGGER.info("Bitfinex websocket reconnecting: {}", uri);
             connect();
         }
     }
@@ -184,6 +188,7 @@ public final class BitfinexWebSocket implements ExchangeWebSocket {
             return;
         }
         channel = context.channel();
+        LOGGER.info("Bitfinex websocket connected: {}", uri);
         reconnectRequested.set(false);
         writeInboundEvent(BitfinexRecordType.CONNECTED);
         for (String text : onConnectMessages.get()) {

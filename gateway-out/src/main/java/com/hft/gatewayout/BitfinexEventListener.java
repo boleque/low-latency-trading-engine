@@ -39,6 +39,8 @@ public final class BitfinexEventListener implements BitfinexListener {
     @Override
     public void onOrder(OrderEvent event, long orderId, long cid, long instrumentId,
                         long amount, long amountOrig, OrderStatus status, long price, long priceAvg) {
+        LOGGER.info("Bitfinex order event={} orderId={} cid={} instrumentId={} amount={} amountOrig={} status={} price={} priceAvg={}",
+                event, orderId, cid, instrumentId, amount, amountOrig, status, price, priceAvg);
     }
 
     @Override
@@ -65,5 +67,7 @@ public final class BitfinexEventListener implements BitfinexListener {
     @Override
     public void onNotification(NotificationType type, boolean success, long orderId, long cid,
                                DirectBuffer text, int textOffset, int textLength) {
+        LOGGER.info("Bitfinex notification type={} success={} orderId={} cid={} text={}",
+                type, success, orderId, cid, text.getStringWithoutLengthAscii(textOffset, textLength));
     }
 }

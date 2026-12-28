@@ -50,7 +50,7 @@
         </dependency>
         <dependency>
             <groupId>com.hft</groupId>
-            <artifactId>bitfinex-connector</artifactId>
+            <artifactId>bitfinex-connector-api</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
