@@ -10,8 +10,8 @@
         <version>0.1.0-SNAPSHOT</version>
     </parent>
 
-    <artifactId>bitfinex-connector</artifactId>
-    <name>Bitfinex Connector</name>
+    <artifactId>bitfinex-connector-api</artifactId>
+    <name>Bitfinex Connector API</name>
 
     <dependencies>
         <dependency>

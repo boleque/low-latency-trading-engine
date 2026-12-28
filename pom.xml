@@ -17,7 +17,7 @@
         <module>market-data-protocol</module>
         <module>order-protocol</module>
         <module>exchange-connector-api</module>
-        <module>bitfinex-connector</module>
+        <module>bitfinex-connector-api</module>
         <module>trading-engine</module>
         <module>gateway-in</module>
         <module>gateway-out</module>
