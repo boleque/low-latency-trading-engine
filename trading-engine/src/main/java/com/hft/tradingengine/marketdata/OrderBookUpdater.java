@@ -86,7 +86,7 @@ public final class OrderBookUpdater implements MarketDataListener {
 
     @Override
     public void onSnapshotOrder(long instrumentId, long orderId, Side side, long price, long quantity) {
-        LOGGER.info("Snapshot order instrumentId={} orderId={} side={} price={} quantity={}",
+        LOGGER.debug("Snapshot order instrumentId={} orderId={} side={} price={} quantity={}",
                 instrumentId, orderId, side, price, quantity);
         try {
             report(orderBookManager.addSnapshot(instrumentId, orderId, price, quantity, toDomainSide(side)),
