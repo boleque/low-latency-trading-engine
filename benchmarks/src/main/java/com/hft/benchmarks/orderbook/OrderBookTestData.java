@@ -2,13 +2,15 @@ package com.hft.benchmarks.orderbook;
 
 import java.util.Random;
 
-import com.hft.tradingengine.orderbook.OnHeapOrderBook;
 import com.hft.tradingengine.orderbook.OperationResult;
 import com.hft.tradingengine.orderbook.OrderBook;
 import com.hft.tradingengine.orderbook.Side;
 
 /** Books and random samples shared by the order book benchmarks. */
 final class OrderBookTestData {
+
+    /** Agrona buffers of the off-heap book need it. It is set for both books, so their JVMs are the same. */
+    static final String ADD_OPENS = "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED";
 
     /** Prices and quantities are stored as integers scaled by 10^8: 1.0 is 100_000_000. */
     private static final long SCALE = 100_000_000L;
@@ -26,10 +28,10 @@ final class OrderBookTestData {
     }
 
     /** Book with one order per level on both sides; order {@code i} is the bid at level {@code i}, 0 is the best. */
-    static OrderBook create(int levels, int linearSearchLevels) {
-        // Twice as many pooled objects as the book holds, so nothing is allocated during the measurement.
-        int poolCapacity = 2 * (2 * levels);
-        OrderBook orderBook = new OnHeapOrderBook(poolCapacity, poolCapacity, linearSearchLevels);
+    static OrderBook create(OrderBookType type, int levels, int linearSearchLevels) {
+        // Twice as many orders and levels as the book holds, so nothing is allocated during the measurement.
+        int capacity = 2 * (2 * levels);
+        OrderBook orderBook = type.create(capacity, capacity, linearSearchLevels);
         for (int level = 0; level < levels; level++) {
             requireApplied(orderBook.addOrder(level, bidPrice(level), QUANTITY, Side.BID));
             requireApplied(orderBook.addOrder(

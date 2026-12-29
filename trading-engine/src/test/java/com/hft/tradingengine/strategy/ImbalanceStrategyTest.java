@@ -9,9 +9,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import com.hft.tradingengine.orderbook.DefaultOrderBookManager;
-import com.hft.tradingengine.orderbook.OnHeapOrderBook;
 import com.hft.tradingengine.orderbook.OrderBookManager;
 import com.hft.tradingengine.orderbook.Side;
+import com.hft.tradingengine.orderbook.onheap.OnHeapOrderBook;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;

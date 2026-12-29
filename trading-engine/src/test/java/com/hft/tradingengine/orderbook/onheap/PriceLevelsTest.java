@@ -1,4 +1,4 @@
-package com.hft.tradingengine.orderbook;
+package com.hft.tradingengine.orderbook.onheap;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -7,6 +7,8 @@ import java.util.List;
 
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+
+import com.hft.tradingengine.orderbook.Side;
 
 import static com.hft.tradingengine.orderbook.OrderBook.NULL_PRICE;
 import static org.junit.jupiter.api.Assertions.assertAll;

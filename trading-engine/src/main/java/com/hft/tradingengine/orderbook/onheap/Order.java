@@ -1,4 +1,6 @@
-package com.hft.tradingengine.orderbook;
+package com.hft.tradingengine.orderbook.onheap;
+
+import com.hft.tradingengine.orderbook.Side;
 
 final class Order {
     private long orderId;

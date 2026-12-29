@@ -23,11 +23,14 @@ import com.hft.tradingengine.orderbook.OrderBook;
 @OutputTimeUnit(TimeUnit.NANOSECONDS)
 @Warmup(iterations = 5, time = 1)
 @Measurement(iterations = 5, time = 1)
-@Fork(2)
+@Fork(value = 2, jvmArgsAppend = OrderBookTestData.ADD_OPENS)
 public class OrderBookModifyBenchmark {
 
     private static final int SAMPLES = 1 << 12;
     private static final int LINEAR_SEARCH_LEVELS = 8;
+
+    @Param({"ON_HEAP", "OFF_HEAP"})
+    private OrderBookType type;
 
     @Param({"25", "1000"})
     private int levels;
@@ -38,7 +41,7 @@ public class OrderBookModifyBenchmark {
 
     @Setup
     public void setUp() {
-        orderBook = OrderBookTestData.create(levels, LINEAR_SEARCH_LEVELS);
+        orderBook = OrderBookTestData.create(type, levels, LINEAR_SEARCH_LEVELS);
         orderIds = OrderBookTestData.randomLevels(SAMPLES, levels);
         for (int orderId : orderIds) {
             OrderBookTestData.requireApplied(orderBook.modifyOrder(orderId, OrderBookTestData.QUANTITY));
