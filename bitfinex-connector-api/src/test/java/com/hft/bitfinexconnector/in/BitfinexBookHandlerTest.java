@@ -28,12 +28,14 @@ class BitfinexBookHandlerTest {
 
     private final MarketDataListener listener = mock(MarketDataListener.class);
     private final LongConsumer snapshotLoaded = mock(LongConsumer.class);
+    private final Runnable sequenceGapDetected = mock(Runnable.class);
     private final AtomicBoolean snapshotRequested = new AtomicBoolean();
     private final BitfinexBookHandler handler = new BitfinexBookHandler(
             List.of(INSTRUMENT_ID),
             listener,
             snapshotRequested,
-            snapshotLoaded);
+            snapshotLoaded,
+            sequenceGapDetected);
 
     @Test
     void shouldApplySnapshotAndForwardUpdates() {
@@ -70,6 +72,7 @@ class BitfinexBookHandlerTest {
         update(CHAN_ID, 4L, 12L);
 
         assertTrue(snapshotRequested.get());
+        verify(sequenceGapDetected).run();
         verifyNoInteractions(listener);
     }
 
@@ -114,6 +117,7 @@ class BitfinexBookHandlerTest {
         update(CHAN_ID, 2L, 11L);
 
         assertTrue(snapshotRequested.get());
+        verifyNoInteractions(sequenceGapDetected);
         verifyNoInteractions(listener);
     }
 
