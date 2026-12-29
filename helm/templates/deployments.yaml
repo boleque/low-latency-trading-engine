@@ -1,0 +1,66 @@
+{{- range $name, $app := .Values.apps }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+spec:
+  # Only one copy, also during an update: two copies could send the same orders twice.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: {{ $name }}
+  template:
+    metadata:
+      labels:
+        app: {{ $name }}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+      # restartPolicy: Always makes the init container a sidecar: it starts before the application,
+      # keeps running next to it and stops after it.
+      initContainers:
+        - name: media-driver
+          image: "{{ $.Values.image.repository }}/media-driver:{{ $.Values.image.tag }}"
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          restartPolicy: Always
+          startupProbe:
+            exec:
+              command: ["test", "-f", "/aeron/driver/cnc.dat"]
+            periodSeconds: 1
+            failureThreshold: 30
+          resources:
+            {{- toYaml $.Values.mediaDriver.resources | nindent 12 }}
+          volumeMounts:
+            - name: aeron
+              mountPath: /aeron
+      containers:
+        - name: {{ $name }}
+          image: "{{ $.Values.image.repository }}/{{ $name }}:{{ $.Values.image.tag }}"
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          env:
+            {{- range $key, $value := $app.env }}
+            - name: {{ $key }}
+              value: {{ $value | quote }}
+            {{- end }}
+          {{- with $app.secretName }}
+          envFrom:
+            - secretRef:
+                name: {{ . }}
+          {{- end }}
+          resources:
+            {{- toYaml $.Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: aeron
+              mountPath: /aeron
+      volumes:
+        - name: aeron
+          emptyDir:
+            medium: Memory
+            sizeLimit: {{ $.Values.mediaDriver.aeronDirSize }}
+{{- end }}
