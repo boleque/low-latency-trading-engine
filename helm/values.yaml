@@ -1,0 +1,52 @@
+image:
+  # hft/gateway-in, hft/trading-engine, hft/gateway-out, hft/media-driver
+  repository: hft
+  tag: dev
+  pullPolicy: IfNotPresent
+
+# One pod per application, each with a media driver sidecar.
+apps:
+  gateway-in:
+    env:
+      GATEWAYIN_MARKETDATA_EMBEDDEDMEDIADRIVER: "false"
+      GATEWAYIN_MARKETDATA_AERONDIRECTORYNAME: /aeron/driver
+      GATEWAYIN_MARKETDATA_CHANNEL: aeron:udp?endpoint=trading-engine:40123
+
+  trading-engine:
+    # UDP port the application receives Aeron messages on, creates a Service
+    aeronPort: 40123
+    env:
+      TRADINGENGINE_MARKETDATA_EMBEDDEDMEDIADRIVER: "false"
+      TRADINGENGINE_MARKETDATA_AERONDIRECTORYNAME: /aeron/driver
+      TRADINGENGINE_MARKETDATA_CHANNEL: aeron:udp?endpoint=0.0.0.0:40123
+      TRADINGENGINE_ORDERMANAGER_COMMANDCHANNEL: aeron:udp?endpoint=gateway-out:40124
+
+  gateway-out:
+    aeronPort: 40124
+    # Secret with BITFINEX_API_KEY and BITFINEX_API_SECRET. Never put the keys in this file, create it in the cluster:
+    #   kubectl -n hft create secret generic bitfinex-api \
+    #     --from-literal=BITFINEX_API_KEY=... --from-literal=BITFINEX_API_SECRET=...
+    secretName: bitfinex-api
+    env:
+      GATEWAYOUT_ORDERCOMMAND_EMBEDDEDMEDIADRIVER: "false"
+      GATEWAYOUT_ORDERCOMMAND_AERONDIRECTORYNAME: /aeron/driver
+      GATEWAYOUT_ORDERCOMMAND_CHANNEL: aeron:udp?endpoint=0.0.0.0:40124
+
+# Resources of every application container
+resources:
+  requests:
+    cpu: 250m
+    memory: 768Mi
+  limits:
+    memory: 768Mi
+
+mediaDriver:
+  # Shared memory between the application and the media driver, counted in their memory limits.
+  # One Aeron stream takes about 48 MB.
+  aeronDirSize: 256Mi
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      memory: 512Mi

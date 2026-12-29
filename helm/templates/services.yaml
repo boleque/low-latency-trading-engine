@@ -1,0 +1,18 @@
+{{- range $name, $app := .Values.apps }}
+{{- with $app.aeronPort }}
+---
+# Headless: the name resolves to the IP of the pod, Aeron sends UDP directly to it.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+spec:
+  clusterIP: None
+  selector:
+    app: {{ $name }}
+  ports:
+    - name: aeron
+      port: {{ . }}
+      protocol: UDP
+{{- end }}
+{{- end }}

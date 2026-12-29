@@ -1,0 +1,41 @@
+name: ci
+
+on:
+  push:
+    branches: ["**"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - run: mvn -B verify
+
+  helm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: helm lint ./helm
+      - run: helm template hft ./helm > manifests.yaml
+      - name: Validate the manifests against the Kubernetes schemas
+        run: docker run --rm -i ghcr.io/yannh/kubeconform:v0.8.0 -strict -summary < manifests.yaml
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          for app in gateway-in trading-engine gateway-out media-driver; do
+            docker build --target "$app" -t "hft/$app:ci" .
+          done
