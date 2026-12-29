@@ -29,11 +29,14 @@ import com.hft.tradingengine.orderbook.Side;
 @OutputTimeUnit(TimeUnit.NANOSECONDS)
 @Warmup(iterations = 5, time = 1)
 @Measurement(iterations = 5, time = 1)
-@Fork(2)
+@Fork(value = 2, jvmArgsAppend = OrderBookTestData.ADD_OPENS)
 public class OrderBookPriceSearchBenchmark {
 
     private static final int SAMPLES = 1 << 12;
     private static final long ORDER_ID = Integer.MAX_VALUE;
+
+    @Param({"ON_HEAP", "OFF_HEAP"})
+    private OrderBookType type;
 
     /**
      * How many levels, starting from the best price, are checked one by one before the binary search of the rest.
@@ -59,7 +62,7 @@ public class OrderBookPriceSearchBenchmark {
 
     @Setup
     public void setUp() {
-        orderBook = OrderBookTestData.create(levels, linearSearchLevels);
+        orderBook = OrderBookTestData.create(type, levels, linearSearchLevels);
         existingPrices = new long[SAMPLES];
         newPrices = new long[SAMPLES];
         int[] samples = OrderBookTestData.randomLevels(SAMPLES, touchedLevels);

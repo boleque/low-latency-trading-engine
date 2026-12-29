@@ -14,9 +14,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import com.hft.marketdata.MarketDataAdapter;
-import com.hft.tradingengine.orderbook.OnHeapOrderBook;
 import com.hft.tradingengine.orderbook.DefaultOrderBookManager;
 import com.hft.tradingengine.orderbook.OrderBookManager;
+import com.hft.tradingengine.orderbook.onheap.OnHeapOrderBook;
 import com.hft.tradingengine.strategy.ImbalanceStrategy;
 import com.hft.tradingengine.strategy.SignalListener;
 import com.hft.tradingengine.strategy.Strategy;

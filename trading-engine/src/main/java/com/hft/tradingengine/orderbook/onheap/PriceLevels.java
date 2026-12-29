@@ -1,7 +1,10 @@
-package com.hft.tradingengine.orderbook;
+package com.hft.tradingengine.orderbook.onheap;
 
 import java.util.ArrayDeque;
 import java.util.Arrays;
+
+import com.hft.tradingengine.orderbook.OrderBook;
+import com.hft.tradingengine.orderbook.Side;
 
 final class PriceLevels {
 
