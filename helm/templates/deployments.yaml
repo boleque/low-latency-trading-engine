@@ -16,6 +16,11 @@ spec:
     metadata:
       labels:
         app: {{ $name }}
+      # Prometheus finds the pods by these annotations
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: {{ $app.metricsPort | quote }}
+        prometheus.io/path: /actuator/prometheus
     spec:
       securityContext:
         runAsNonRoot: true
@@ -53,6 +58,9 @@ spec:
             - secretRef:
                 name: {{ . }}
           {{- end }}
+          ports:
+            - name: metrics
+              containerPort: {{ $app.metricsPort }}
           resources:
             {{- toYaml $.Values.resources | nindent 12 }}
           volumeMounts:
