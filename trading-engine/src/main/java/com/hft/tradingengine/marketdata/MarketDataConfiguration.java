@@ -71,8 +71,8 @@ public class MarketDataConfiguration {
     @Bean
     public EngineMetrics engineMetrics(
             MeterRegistry meterRegistry,
-            Long2ObjectHashMap<Strategy[]> strategiesByInstrumentId) {
-        return new EngineMetrics(meterRegistry, strategiesByInstrumentId.keySet());
+            StrategiesProperties properties) {
+        return new EngineMetrics(meterRegistry, properties.instrumentIds());
     }
 
     @Bean

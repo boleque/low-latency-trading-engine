@@ -35,7 +35,7 @@ public class OrderBookUpdaterTest {
     private final List<Throwable> errors = new ArrayList<>();
     private final List<Long> updatedInstruments = new ArrayList<>();
     private final Long2ObjectHashMap<Strategy[]> strategiesByInstrumentId = strategiesFor(INSTRUMENT_ID, updatedInstruments::add);
-    private final EngineMetrics metrics = new EngineMetrics(new SimpleMeterRegistry(), List.of(INSTRUMENT_ID));
+    private final EngineMetrics metrics = new EngineMetrics(new SimpleMeterRegistry(), new long[] {INSTRUMENT_ID});
     private final OrderBookUpdater updater = new OrderBookUpdater(manager, strategiesByInstrumentId, metrics, errors::add);
 
     @Test
