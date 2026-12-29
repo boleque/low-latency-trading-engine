@@ -30,7 +30,8 @@ jobs:
       - name: Validate the manifests against the Kubernetes schemas
         run: docker run --rm -i ghcr.io/yannh/kubeconform:v0.8.0 -strict -summary < manifests.yaml
 
-  docker:
+  docker-check:
+    if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -38,4 +39,34 @@ jobs:
       - run: |
           for app in gateway-in trading-engine gateway-out media-driver; do
             docker build --target "$app" -t "hft/$app:ci" .
+          done
+
+  publish-images:
+    needs: [test, helm]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      REGISTRY: ghcr.io/${{ github.repository_owner }}/hft
+      APPS: gateway-in trading-engine gateway-out media-driver
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build
+        run: |
+          for app in $APPS; do
+            docker build --target "$app" -t "$REGISTRY/$app:$GITHUB_SHA" \
+              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
+          done
+      - name: Push
+        run: |
+          for app in $APPS; do
+            docker push "$REGISTRY/$app:$GITHUB_SHA"
           done
