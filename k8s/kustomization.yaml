@@ -1,0 +1,22 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: hft
+resources:
+  - namespace.yaml
+  - gateway-in.yaml
+  - trading-engine.yaml
+  - gateway-out.yaml
+images:
+  - name: hft/gateway-in
+    newTag: dev
+  - name: hft/trading-engine
+    newTag: dev
+  - name: hft/gateway-out
+    newTag: dev
+  - name: hft/media-driver
+    newTag: dev
+# The same Aeron sidecar for every pod.
+patches:
+  - path: media-driver-sidecar.yaml
+    target:
+      kind: Deployment

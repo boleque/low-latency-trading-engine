@@ -1,0 +1,52 @@
+# Headless: the name resolves to the IP of the pod, Aeron sends UDP directly to it.
+apiVersion: v1
+kind: Service
+metadata:
+  name: trading-engine
+spec:
+  clusterIP: None
+  selector:
+    app: trading-engine
+  ports:
+    - name: aeron
+      port: 40123
+      protocol: UDP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: trading-engine
+spec:
+  # Only one copy, also during an update: two copies could send the same orders twice.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: trading-engine
+  template:
+    metadata:
+      labels:
+        app: trading-engine
+    spec:
+      containers:
+        - name: trading-engine
+          image: hft/trading-engine
+          env:
+            - name: TRADINGENGINE_MARKETDATA_EMBEDDEDMEDIADRIVER
+              value: "false"
+            - name: TRADINGENGINE_MARKETDATA_AERONDIRECTORYNAME
+              value: "/aeron/driver"
+            - name: TRADINGENGINE_MARKETDATA_CHANNEL
+              value: "aeron:udp?endpoint=0.0.0.0:40123"
+            - name: TRADINGENGINE_ORDERMANAGER_COMMANDCHANNEL
+              value: "aeron:udp?endpoint=gateway-out:40124"
+          resources:
+            requests:
+              cpu: 250m
+              memory: 768Mi
+            limits:
+              memory: 768Mi
+          volumeMounts:
+            - name: aeron
+              mountPath: /aeron
