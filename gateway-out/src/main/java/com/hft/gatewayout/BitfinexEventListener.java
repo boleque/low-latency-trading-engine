@@ -1,5 +1,7 @@
 package com.hft.gatewayout;
 
+import java.util.Objects;
+
 import org.agrona.DirectBuffer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -9,13 +11,21 @@ import com.hft.bitfinexconnector.out.NotificationType;
 import com.hft.bitfinexconnector.out.OrderEvent;
 import com.hft.bitfinexconnector.out.OrderStatus;
 import com.hft.bitfinexconnector.out.TradeEvent;
+import com.hft.gatewayout.metrics.GatewayMetrics;
 
 public final class BitfinexEventListener implements BitfinexListener {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(BitfinexEventListener.class);
 
+    private final GatewayMetrics metrics;
+
+    public BitfinexEventListener(GatewayMetrics metrics) {
+        this.metrics = Objects.requireNonNull(metrics, "metrics");
+    }
+
     @Override
     public void onAuth(boolean success, int code, DirectBuffer message, int messageOffset, int messageLength) {
+        metrics.authenticated(success);
         if (success) {
             LOGGER.info("Bitfinex auth OK");
         } else {
@@ -67,6 +77,9 @@ public final class BitfinexEventListener implements BitfinexListener {
     @Override
     public void onNotification(NotificationType type, boolean success, long orderId, long cid,
                                DirectBuffer text, int textOffset, int textLength) {
+        if (type == NotificationType.NEW_ORDER) {
+            metrics.orderResponse(success);
+        }
         LOGGER.info("Bitfinex notification type={} success={} orderId={} cid={} text={}",
                 type, success, orderId, cid, text.getStringWithoutLengthAscii(textOffset, textLength));
     }

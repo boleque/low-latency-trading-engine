@@ -2,6 +2,15 @@ spring:
   application:
     name: gateway-out
 
+server:
+  port: 8082
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+
 gateway-out:
   bitfinex:
     websocket-url: wss://api.bitfinex.com/ws/2

@@ -8,6 +8,7 @@ import org.slf4j.LoggerFactory;
 
 import com.hft.exchangeconnector.ExchangeWebSocket;
 import com.hft.bitfinexconnector.out.BitfinexMessageBuilder;
+import com.hft.gatewayout.metrics.GatewayMetrics;
 import com.hft.order.OrderCommandListener;
 import com.hft.order.sbe.Side;
 
@@ -25,11 +26,14 @@ public final class BitfinexOrderCommandListener implements OrderCommandListener 
 
     private final BitfinexMessageBuilder messageBuilder;
     private final ExchangeWebSocket webSocket;
+    private final GatewayMetrics metrics;
     private final UnsafeBuffer command = new UnsafeBuffer(new byte[COMMAND_CAPACITY]);
 
-    public BitfinexOrderCommandListener(BitfinexMessageBuilder messageBuilder, ExchangeWebSocket webSocket) {
+    public BitfinexOrderCommandListener(
+            BitfinexMessageBuilder messageBuilder, ExchangeWebSocket webSocket, GatewayMetrics metrics) {
         this.messageBuilder = Objects.requireNonNull(messageBuilder, "messageBuilder");
         this.webSocket = Objects.requireNonNull(webSocket, "webSocket");
+        this.metrics = Objects.requireNonNull(metrics, "metrics");
     }
 
     @Override
@@ -42,6 +46,7 @@ public final class BitfinexOrderCommandListener implements OrderCommandListener 
         if (!webSocket.send(command, 0, length)) {
             throw new IllegalStateException("New order is not sent to the exchange: clientOrderId=" + clientOrderId);
         }
+        metrics.orderSent();
     }
 
     @Override
