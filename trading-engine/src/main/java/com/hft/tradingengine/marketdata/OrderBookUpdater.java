@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 
 import com.hft.marketdata.MarketDataListener;
 import com.hft.marketdata.sbe.Side;
+import com.hft.tradingengine.metrics.EngineMetrics;
 import com.hft.tradingengine.orderbook.OperationResult;
 import com.hft.tradingengine.orderbook.OrderBookManager;
 import com.hft.tradingengine.strategy.Strategy;
@@ -19,15 +20,18 @@ public final class OrderBookUpdater implements MarketDataListener {
 
     private final OrderBookManager orderBookManager;
     private final Long2ObjectHashMap<Strategy[]> strategiesByInstrumentId;
+    private final EngineMetrics metrics;
     private final ErrorHandler errorHandler;
 
     public OrderBookUpdater(
             OrderBookManager orderBookManager,
             Long2ObjectHashMap<Strategy[]> strategiesByInstrumentId,
+            EngineMetrics metrics,
             ErrorHandler errorHandler
     ) {
         this.orderBookManager = Objects.requireNonNull(orderBookManager, "orderBookManager");
         this.strategiesByInstrumentId = Objects.requireNonNull(strategiesByInstrumentId, "strategiesByInstrumentId");
+        this.metrics = Objects.requireNonNull(metrics, "metrics");
         this.errorHandler = Objects.requireNonNull(errorHandler, "errorHandler");
     }
 
@@ -79,6 +83,7 @@ public final class OrderBookUpdater implements MarketDataListener {
         try {
             reportSnapshot(orderBookManager.startSnapshotSync(instrumentId, sequenceNumber, expectedOrderCount),
                     instrumentId, sequenceNumber);
+            updateBookLive(instrumentId);
         } catch (RuntimeException e) {
             errorHandler.onError(e);
         }
@@ -102,6 +107,7 @@ public final class OrderBookUpdater implements MarketDataListener {
             OperationResult result = orderBookManager.endSnapshotSync(instrumentId, sequenceNumber);
             LOGGER.info("Snapshot end instrumentId={} sequenceNumber={} result={}", instrumentId, sequenceNumber, result);
             reportSnapshot(result, instrumentId, sequenceNumber);
+            updateBookLive(instrumentId);
             if (result == OperationResult.APPLIED) {
                 notifyStrategies(instrumentId);
             }
@@ -132,8 +138,14 @@ public final class OrderBookUpdater implements MarketDataListener {
         }
     }
 
+    /** Called only when the state of the book can change: on a snapshot and on a rejected operation. */
+    private void updateBookLive(long instrumentId) {
+        metrics.bookLive(instrumentId, orderBookManager.isLive(instrumentId));
+    }
+
     private void report(OperationResult result, long instrumentId, long orderId) {
         if (isRejected(result)) {
+            updateBookLive(instrumentId);
             errorHandler.onError(new IllegalStateException("Order book operation rejected: " + result
                     + ", instrumentId=" + instrumentId + ", orderId=" + orderId));
         }

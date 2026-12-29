@@ -5,12 +5,14 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.NoSuchElementException;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.agrona.collections.Long2ObjectHashMap;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import com.hft.marketdata.sbe.Side;
+import com.hft.tradingengine.metrics.EngineMetrics;
 import com.hft.tradingengine.orderbook.OperationResult;
 import com.hft.tradingengine.orderbook.OrderBookManager;
 import com.hft.tradingengine.strategy.Strategy;
@@ -33,7 +35,8 @@ public class OrderBookUpdaterTest {
     private final List<Throwable> errors = new ArrayList<>();
     private final List<Long> updatedInstruments = new ArrayList<>();
     private final Long2ObjectHashMap<Strategy[]> strategiesByInstrumentId = strategiesFor(INSTRUMENT_ID, updatedInstruments::add);
-    private final OrderBookUpdater updater = new OrderBookUpdater(manager, strategiesByInstrumentId, errors::add);
+    private final EngineMetrics metrics = new EngineMetrics(new SimpleMeterRegistry(), List.of(INSTRUMENT_ID));
+    private final OrderBookUpdater updater = new OrderBookUpdater(manager, strategiesByInstrumentId, metrics, errors::add);
 
     @Test
     void shouldForwardOrderAddWithBidSide() {
@@ -129,6 +132,7 @@ public class OrderBookUpdaterTest {
         OrderBookUpdater updater = new OrderBookUpdater(
                 manager,
                 strategiesFor(INSTRUMENT_ID, id -> calls.add("first:" + id), id -> calls.add("second:" + id)),
+                metrics,
                 errors::add);
 
         updater.onOrderDelete(INSTRUMENT_ID, SEQUENCE_NUMBER, ORDER_ID);
@@ -245,9 +249,10 @@ public class OrderBookUpdaterTest {
 
     @Test
     void shouldRejectNullArguments() {
-        assertThrows(NullPointerException.class, () -> new OrderBookUpdater(null, strategiesByInstrumentId, errors::add));
-        assertThrows(NullPointerException.class, () -> new OrderBookUpdater(manager, null, errors::add));
-        assertThrows(NullPointerException.class, () -> new OrderBookUpdater(manager, strategiesByInstrumentId, null));
+        assertThrows(NullPointerException.class, () -> new OrderBookUpdater(null, strategiesByInstrumentId, metrics, errors::add));
+        assertThrows(NullPointerException.class, () -> new OrderBookUpdater(manager, null, metrics, errors::add));
+        assertThrows(NullPointerException.class, () -> new OrderBookUpdater(manager, strategiesByInstrumentId, null, errors::add));
+        assertThrows(NullPointerException.class, () -> new OrderBookUpdater(manager, strategiesByInstrumentId, metrics, null));
     }
 
     private static Long2ObjectHashMap<Strategy[]> strategiesFor(long instrumentId, Strategy... strategies) {

@@ -4,6 +4,7 @@ import java.util.Arrays;
 import java.util.Objects;
 
 import io.aeron.Subscription;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.agrona.ErrorHandler;
 import org.agrona.collections.Long2ObjectHashMap;
 import org.agrona.concurrent.AgentRunner;
@@ -14,6 +15,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import com.hft.marketdata.MarketDataAdapter;
+import com.hft.tradingengine.metrics.EngineMetrics;
 import com.hft.tradingengine.orderbook.DefaultOrderBookManager;
 import com.hft.tradingengine.orderbook.OrderBookManager;
 import com.hft.tradingengine.orderbook.onheap.OnHeapOrderBook;
@@ -67,6 +69,13 @@ public class MarketDataConfiguration {
     }
 
     @Bean
+    public EngineMetrics engineMetrics(
+            MeterRegistry meterRegistry,
+            Long2ObjectHashMap<Strategy[]> strategiesByInstrumentId) {
+        return new EngineMetrics(meterRegistry, strategiesByInstrumentId.keySet());
+    }
+
+    @Bean
     public ErrorHandler marketDataErrorHandler() {
         return throwable -> LOGGER.error("Market data processing failed", throwable);
     }
@@ -76,10 +85,12 @@ public class MarketDataConfiguration {
             AeronResources aeronResources,
             OrderBookManager orderBookManager,
             Long2ObjectHashMap<Strategy[]> strategiesByInstrumentId,
+            EngineMetrics engineMetrics,
             ErrorHandler marketDataErrorHandler,
             MarketDataProperties properties) {
         MarketDataAdapter adapter = new MarketDataAdapter(
-                new OrderBookUpdater(orderBookManager, strategiesByInstrumentId, marketDataErrorHandler));
+                new OrderBookUpdater(
+                        orderBookManager, strategiesByInstrumentId, engineMetrics, marketDataErrorHandler));
         Subscription subscription = aeronResources.aeron()
                 .addSubscription(properties.channel(), properties.streamId());
         return new MarketDataAgent(new AeronMessageReceiver(subscription, adapter), properties.fragmentLimit());
