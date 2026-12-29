@@ -1,3 +1,12 @@
+server:
+  port: 8081
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+
 trading-engine:
   market-data:
     channel: aeron:udp?endpoint=localhost:40123

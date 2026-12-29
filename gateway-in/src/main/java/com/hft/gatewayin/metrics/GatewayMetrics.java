@@ -17,11 +17,15 @@ public final class GatewayMetrics {
 
     private final MeterRegistry registry;
     private final Counter droppedMessages;
+    private final Counter sequenceGaps;
     private final Long2ObjectHashMap<Counter> snapshotLoads = new Long2ObjectHashMap<>();
 
     public GatewayMetrics(MeterRegistry registry, List<ProductMapping> products) {
         this.registry = Objects.requireNonNull(registry, "registry");
         this.droppedMessages = Counter.builder("gateway.queue.dropped").register(registry);
+        this.sequenceGaps = Counter.builder("gateway.resync")
+                .tag("reason", "sequence_gap")
+                .register(registry);
         for (ProductMapping product : products) {
             snapshotLoads.put(product.instrumentId(), Counter.builder("gateway.snapshot.loads")
                     .tag("product", product.symbol())
@@ -31,6 +35,10 @@ public final class GatewayMetrics {
 
     public void messageDropped() {
         droppedMessages.increment();
+    }
+
+    public void sequenceGapDetected() {
+        sequenceGaps.increment();
     }
 
     public void snapshotLoaded(long instrumentId) {

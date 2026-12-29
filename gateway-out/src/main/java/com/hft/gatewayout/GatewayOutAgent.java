@@ -10,6 +10,7 @@ import org.agrona.concurrent.ringbuffer.RingBuffer;
 
 import com.hft.bitfinexconnector.BitfinexRecordType;
 import com.hft.bitfinexconnector.out.BitfinexParser;
+import com.hft.gatewayout.metrics.GatewayMetrics;
 import com.hft.transport.MessageReceiver;
 
 public final class GatewayOutAgent implements Agent {
@@ -19,6 +20,7 @@ public final class GatewayOutAgent implements Agent {
     private final BitfinexParser parser;
     private final int fragmentLimit;
     private final ErrorHandler errorHandler;
+    private final GatewayMetrics metrics;
     private final MessageHandler processor = this::process;
 
     public GatewayOutAgent(
@@ -26,12 +28,14 @@ public final class GatewayOutAgent implements Agent {
             RingBuffer inboundRingBuffer,
             BitfinexParser parser,
             int fragmentLimit,
-            ErrorHandler errorHandler) {
+            ErrorHandler errorHandler,
+            GatewayMetrics metrics) {
         this.orderCommandReceiver = Objects.requireNonNull(orderCommandReceiver, "orderCommandReceiver");
         this.inboundRingBuffer = Objects.requireNonNull(inboundRingBuffer, "inboundRingBuffer");
         this.parser = Objects.requireNonNull(parser, "parser");
         this.fragmentLimit = fragmentLimit;
         this.errorHandler = Objects.requireNonNull(errorHandler, "errorHandler");
+        this.metrics = Objects.requireNonNull(metrics, "metrics");
     }
 
     @Override
@@ -51,8 +55,11 @@ public final class GatewayOutAgent implements Agent {
 
     private void process(int recordType, MutableDirectBuffer buffer, int index, int length) {
         try {
-            if (recordType == BitfinexRecordType.MESSAGE) {
-                parser.parse(buffer, index, length);
+            switch (recordType) {
+                case BitfinexRecordType.MESSAGE -> parser.parse(buffer, index, length);
+                // a new connection must be authenticated again
+                case BitfinexRecordType.CONNECTED, BitfinexRecordType.DISCONNECTED -> metrics.authenticated(false);
+                default -> { }
             }
         } catch (Exception e) {
             errorHandler.onError(e);

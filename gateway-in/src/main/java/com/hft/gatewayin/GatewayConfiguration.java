@@ -121,7 +121,12 @@ public class GatewayConfiguration {
         for (ProductMapping product : bitfinexProperties.products()) {
             instrumentIds.add(product.instrumentId());
         }
-        return new BitfinexBookHandler(instrumentIds, listener, snapshotRequested, gatewayMetrics::snapshotLoaded);
+        return new BitfinexBookHandler(
+                instrumentIds,
+                listener,
+                snapshotRequested,
+                gatewayMetrics::snapshotLoaded,
+                gatewayMetrics::sequenceGapDetected);
     }
 
     @Bean

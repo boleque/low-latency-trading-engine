@@ -22,6 +22,7 @@ public final class BitfinexBookHandler {
     private final MarketDataListener listener;
     private final AtomicBoolean snapshotRequested;
     private final LongConsumer snapshotLoaded;
+    private final Runnable sequenceGapDetected;
     private InstrumentState snapshotInstrument;
     private long lastSequence = NOT_TRACKING;
 
@@ -29,13 +30,15 @@ public final class BitfinexBookHandler {
             Collection<Long> instrumentIds,
             MarketDataListener listener,
             AtomicBoolean snapshotRequested,
-            LongConsumer snapshotLoaded) {
+            LongConsumer snapshotLoaded,
+            Runnable sequenceGapDetected) {
         for (long instrumentId : instrumentIds) {
             instrumentsById.put(instrumentId, new InstrumentState(instrumentId));
         }
         this.listener = Objects.requireNonNull(listener, "listener");
         this.snapshotRequested = Objects.requireNonNull(snapshotRequested, "snapshotRequested");
         this.snapshotLoaded = Objects.requireNonNull(snapshotLoaded, "snapshotLoaded");
+        this.sequenceGapDetected = Objects.requireNonNull(sequenceGapDetected, "sequenceGapDetected");
     }
 
     public void onSubscribed(long chanId, long instrumentId) {
@@ -140,6 +143,7 @@ public final class BitfinexBookHandler {
         }
 
         if (lastSequence != NOT_TRACKING && sequence != lastSequence + 1) {
+            sequenceGapDetected.run();
             resynchronize();
             return null;
         }

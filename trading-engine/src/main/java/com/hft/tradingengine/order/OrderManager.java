@@ -10,6 +10,7 @@ import org.slf4j.LoggerFactory;
 
 import com.hft.order.OrderCommandPublisher;
 import com.hft.transport.SendResult;
+import com.hft.tradingengine.metrics.EngineMetrics;
 import com.hft.tradingengine.strategy.Direction;
 import com.hft.tradingengine.strategy.SignalListener;
 
@@ -28,14 +29,21 @@ public final class OrderManager implements SignalListener {
     private final OrderCommandPublisher orderCommandPublisher;
     private final Long2ObjectHashMap<InstrumentState> statesByInstrumentId = new Long2ObjectHashMap<>();
     private final long orderQuantity;
+    private final EngineMetrics metrics;
     private long nextClientOrderId;
 
-    public OrderManager(OrderCommandPublisher orderCommandPublisher, long[] instrumentIds, long orderQuantity, EpochClock clock) {
+    public OrderManager(
+            OrderCommandPublisher orderCommandPublisher,
+            long[] instrumentIds,
+            long orderQuantity,
+            EpochClock clock,
+            EngineMetrics metrics) {
         this.orderCommandPublisher = Objects.requireNonNull(orderCommandPublisher, "orderCommandPublisher");
         for (long instrumentId : instrumentIds) {
             statesByInstrumentId.put(instrumentId, new InstrumentState(instrumentId));
         }
         this.orderQuantity = orderQuantity;
+        this.metrics = Objects.requireNonNull(metrics, "metrics");
         nextClientOrderId = clock.time();
     }
 
@@ -49,7 +57,11 @@ public final class OrderManager implements SignalListener {
     @Override
     public void onSignal(long instrumentId, Direction direction, double strength, long bidPrice, long askPrice) {
         InstrumentState instrumentState = statesByInstrumentId.get(instrumentId);
-        if (instrumentState == null || instrumentState.orderState != OrderState.NONE) {
+        if (instrumentState == null) {
+            return;
+        }
+        metrics.signal(instrumentId, direction);
+        if (instrumentState.orderState != OrderState.NONE) {
             return;
         }
         Side side;

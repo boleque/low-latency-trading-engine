@@ -4,6 +4,7 @@ import java.nio.ByteBuffer;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import io.aeron.Subscription;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.agrona.ErrorHandler;
 import org.agrona.concurrent.AgentRunner;
 import org.agrona.concurrent.SystemEpochClock;
@@ -23,6 +24,7 @@ import com.hft.bitfinexconnector.out.BitfinexAuthMessageSupplier;
 import com.hft.bitfinexconnector.out.BitfinexAuthSigner;
 import com.hft.bitfinexconnector.out.BitfinexMessageBuilder;
 import com.hft.bitfinexconnector.out.BitfinexParser;
+import com.hft.gatewayout.metrics.GatewayMetrics;
 import com.hft.order.OrderCommandAdapter;
 import com.hft.transport.AeronMessageReceiver;
 
@@ -38,6 +40,11 @@ public class GatewayOutConfiguration {
     @Bean
     public AeronResources aeronResources(OrderCommandProperties properties) {
         return AeronResources.connect(properties);
+    }
+
+    @Bean
+    public GatewayMetrics gatewayMetrics(MeterRegistry meterRegistry) {
+        return new GatewayMetrics(meterRegistry);
     }
 
     @Bean
@@ -62,13 +69,14 @@ public class GatewayOutConfiguration {
             RingBuffer inboundRingBuffer,
             RingBuffer outboundRingBuffer,
             ErrorHandler gatewayOutErrorHandler,
+            GatewayMetrics gatewayMetrics,
             BitfinexProperties properties) {
         BitfinexAuthMessageSupplier authMessageSupplier = new BitfinexAuthMessageSupplier(
                 new BitfinexMessageBuilder(properties.instruments()),
                 new BitfinexAuthSigner(properties.apiSecret(), new SystemEpochMicroClock()),
                 properties.apiKey(),
                 properties.instruments());
-        return new BitfinexWebSocket(
+        BitfinexWebSocket webSocket = new BitfinexWebSocket(
                 inboundRingBuffer,
                 outboundRingBuffer,
                 authMessageSupplier,
@@ -78,6 +86,8 @@ public class GatewayOutConfiguration {
                 properties.reconnectDelay(),
                 gatewayOutErrorHandler,
                 () -> LOGGER.warn("Inbound Bitfinex message dropped"));
+        gatewayMetrics.monitorWebSocket(webSocket::isConnected);
+        return webSocket;
     }
 
     @Bean
@@ -88,14 +98,15 @@ public class GatewayOutConfiguration {
     @Bean
     public BitfinexOrderCommandListener bitfinexOrderCommandListener(
             BitfinexWebSocket bitfinexWebSocket,
+            GatewayMetrics gatewayMetrics,
             BitfinexProperties properties) {
         return new BitfinexOrderCommandListener(
-                new BitfinexMessageBuilder(properties.instruments()), bitfinexWebSocket);
+                new BitfinexMessageBuilder(properties.instruments()), bitfinexWebSocket, gatewayMetrics);
     }
 
     @Bean
-    public BitfinexEventListener bitfinexEventListener() {
-        return new BitfinexEventListener();
+    public BitfinexEventListener bitfinexEventListener(GatewayMetrics gatewayMetrics) {
+        return new BitfinexEventListener(gatewayMetrics);
     }
 
     @Bean
@@ -105,6 +116,7 @@ public class GatewayOutConfiguration {
             BitfinexOrderCommandListener bitfinexOrderCommandListener,
             BitfinexEventListener bitfinexEventListener,
             ErrorHandler gatewayOutErrorHandler,
+            GatewayMetrics gatewayMetrics,
             BitfinexProperties bitfinexProperties,
             OrderCommandProperties properties) {
         Subscription subscription = aeronResources.aeron()
@@ -114,7 +126,8 @@ public class GatewayOutConfiguration {
                 inboundRingBuffer,
                 new BitfinexParser(bitfinexProperties.instruments(), bitfinexEventListener),
                 properties.fragmentLimit(),
-                gatewayOutErrorHandler);
+                gatewayOutErrorHandler,
+                gatewayMetrics);
     }
 
     @Bean
