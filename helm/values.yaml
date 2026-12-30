@@ -5,14 +5,17 @@ image:
   pullPolicy: IfNotPresent
 
 # One pod per application, each with a media driver sidecar.
+# metricsPort is server.port of the application: Prometheus reads /actuator/prometheus on it.
 apps:
   gateway-in:
+    metricsPort: 8080
     env:
       GATEWAYIN_MARKETDATA_EMBEDDEDMEDIADRIVER: "false"
       GATEWAYIN_MARKETDATA_AERONDIRECTORYNAME: /aeron/driver
       GATEWAYIN_MARKETDATA_CHANNEL: aeron:udp?endpoint=trading-engine:40123
 
   trading-engine:
+    metricsPort: 8081
     # UDP port the application receives Aeron messages on, creates a Service
     aeronPort: 40123
     env:
@@ -22,6 +25,7 @@ apps:
       TRADINGENGINE_ORDERMANAGER_COMMANDCHANNEL: aeron:udp?endpoint=gateway-out:40124
 
   gateway-out:
+    metricsPort: 8082
     aeronPort: 40124
     # Secret with BITFINEX_API_KEY and BITFINEX_API_SECRET. Never put the keys in this file, create it in the cluster:
     #   kubectl -n hft create secret generic bitfinex-api \

@@ -1,0 +1,40 @@
+# Values of the chart grafana-community/grafana. The dashboard is passed with --set-file, see README.md.
+grafana.ini:
+  # No login: Grafana is not exposed outside the cluster and is opened with kubectl port-forward.
+  auth.anonymous:
+    enabled: true
+    org_role: Viewer
+  dashboards:
+    default_home_dashboard_path: /var/lib/grafana/dashboards/default/hft.json
+
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        uid: prometheus
+        type: prometheus
+        url: http://prometheus-server
+        isDefault: true
+        jsonData:
+          # scrape_interval in prometheus-values.yaml
+          timeInterval: 5s
+
+dashboardProviders:
+  dashboardproviders.yaml:
+    apiVersion: 1
+    providers:
+      - name: default
+        type: file
+        options:
+          path: /var/lib/grafana/dashboards/default
+
+testFramework:
+  enabled: false
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi
